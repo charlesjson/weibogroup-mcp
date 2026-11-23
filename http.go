@@ -37,6 +37,13 @@ func readLimit(r io.Reader, n int64) ([]byte, error) {
 	}
 	return data, nil
 }
+type archiveHTTPError struct {
+	code   string
+	status int
+}
+
+func (e *archiveHTTPError) Error() string { return fmt.Sprintf("%s (HTTP %d)", e.code, e.status) }
+
 func (c connection) request(ctx context.Context, method, route string, q url.Values, body []byte, accept string) (*http.Response, error) {
 	target := c.BaseURL + route
 	if len(q) > 0 {
@@ -66,7 +73,7 @@ func (c connection) request(ctx context.Context, method, route string, q url.Val
 		if !apiErrorCode.MatchString(info.Code) {
 			info.Code = "UPSTREAM_HTTP_ERROR"
 		}
-		return nil, fmt.Errorf("%s (HTTP %d)", info.Code, resp.StatusCode)
+		return nil, &archiveHTTPError{code: info.Code, status: resp.StatusCode}
 	}
 	return resp, nil
 }

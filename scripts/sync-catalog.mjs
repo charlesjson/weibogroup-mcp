@@ -16,6 +16,18 @@ operations.push({
 }, {
   tool: { name: 'downloadExport', description: 'Save a ready export to a new local file. Returns path, bytes and coverage.', inputSchema: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: { type: 'string', format: 'uuid' } } }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false } },
 })
+const keySchema = operations.find(op => op.tool.name === 'getMessagesBatch').tool.inputSchema.properties.keys.items
+operations.push({ tool: {
+  name: 'readMessagePart',
+  inputSchema: { ...keySchema, properties: { ...keySchema.properties,
+    field: { type: 'string', enum: ['content', 'messageJson'], default: 'content' },
+    raw: { type: 'boolean', default: false, description: 'Include raw archive fields for messageJson.' },
+    partBytes: { type: 'integer', minimum: 4, maximum: 2147483647, default: 65536, description: 'Preferred UTF-8 bytes per part, ending at a Unicode character boundary.' },
+    expectedContentHash: { type: 'string', pattern: '^[a-f0-9]{16}$' },
+    cursor: { type: 'string', pattern: '^(?:p1_[a-f0-9]{24}_)?[a-f0-9]{24}_[0-9]{1,10}$' },
+  } },
+  annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
+} })
 for (const { tool } of operations) {
   const description = descriptions[tool.name]
   if (!description) throw new Error('Missing MCP guidance for ' + tool.name)

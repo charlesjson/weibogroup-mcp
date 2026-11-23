@@ -43,5 +43,6 @@
   "getGroupCollectionStatus": "排查指定群的归档缺口、采集游标、最近轮询和活动任务。结合实际日期范围核验覆盖情况，并检查缺口列表是否截断。",
   "listNotificationChannels": "查看通知渠道配置与 Telegram 命令轮询状态。核验推送是否送达要查投递任务。按渠道过滤统计时需同时提供 platform 和 channelId。",
   "getNotificationStats": "汇总命中与投递。from、to 是任务或命中创建时间的 Unix 秒，默认最近 24 小时，最多 31 天。hitCount 按命中行计数，无投递任务时 successRate 为 null。",
-  "listNotificationPushJobs": "排查跨规则的投递结果，按平台、渠道或状态分页查任务。from、to 使用创建时间的 Unix 秒，默认 24 小时，最多 31 天。失败分类只提供排查方向。"
+  "listNotificationPushJobs": "排查跨规则的投递结果，按平台、渠道或状态分页查任务。from、to 使用创建时间的 Unix 秒，默认 24 小时，最多 31 天。失败分类只提供排查方向。",
+  "readMessagePart": "按消息键主动分段读取正文或完整归档 JSON。partBytes 设置每段原文的字节数。把 nextCursor 传给 cursor，直到为空，按顺序拼接 text。"
 }

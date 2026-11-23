@@ -62,7 +62,7 @@ test('the release executable discovers and calls tools through stdio', async t =
     env: { WEIBOGROUP_CONNECTION_FILE: connection, WEIBOGROUP_EXPORT_DIR: exportDir },
   }))
   const { tools } = await client.listTools()
-  assert.equal(new Set(tools.map(tool => tool.name)).size, 45)
+  assert.equal(new Set(tools.map(tool => tool.name)).size, 46)
   assert.ok(tools.every(tool => tool.name.startsWith('weibo_')))
   assert.ok(!tools.some(tool => /sendGroup|recallGroup/.test(tool.name)))
   assert.ok(!tools.some(tool => tool.name === 'weibo_getWordCloud'))
