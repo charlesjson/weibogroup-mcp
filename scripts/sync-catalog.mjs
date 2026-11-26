@@ -29,6 +29,10 @@ operations.push({ tool: {
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
 } })
 for (const { tool } of operations) {
+  if (['searchMessages', 'getMessageWindow', 'getMessageContext'].includes(tool.name)) {
+    const field = tool.name === 'getMessageContext' ? 'pageSize' : 'limit'
+    tool.inputSchema.properties[field].description = 'Messages per page: default 10, maximum 20. Follow the returned continuation.'
+  }
   const description = descriptions[tool.name]
   if (!description) throw new Error('Missing MCP guidance for ' + tool.name)
   tool.description = description

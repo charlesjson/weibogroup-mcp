@@ -17,7 +17,11 @@ var httpClient = &http.Client{CheckRedirect: func(*http.Request, []*http.Request
 var apiErrorCode = regexp.MustCompile("^[A-Z][A-Z0-9_]{0,127}$")
 
 func decode(data []byte, v any) error {
-	d := json.NewDecoder(bytes.NewReader(data))
+	return decodeReader(bytes.NewReader(data), v)
+}
+
+func decodeReader(r io.Reader, v any) error {
+	d := json.NewDecoder(r)
 	d.UseNumber()
 	if err := d.Decode(v); err != nil {
 		return err
@@ -27,6 +31,7 @@ func decode(data []byte, v any) error {
 	}
 	return nil
 }
+
 func readLimit(r io.Reader, n int64) ([]byte, error) {
 	data, err := io.ReadAll(io.LimitReader(r, n+1))
 	if err != nil {
@@ -37,6 +42,7 @@ func readLimit(r io.Reader, n int64) ([]byte, error) {
 	}
 	return data, nil
 }
+
 type archiveHTTPError struct {
 	code   string
 	status int
@@ -121,12 +127,19 @@ func (c connection) execute(ctx context.Context, op *operation, args object) (ob
 		return nil, err
 	}
 	defer resp.Body.Close()
-	data, err := readLimit(resp.Body, 4<<20)
-	if err != nil {
-		return nil, err
+	var reader io.Reader = resp.Body
+	switch op.Route {
+	case "/api/v1/messages", "/api/v1/messages/window", "/api/v1/messages/context", "/api/v1/messages/batch", "/api/v1/posts/read":
+		// Decode the transparently decompressed body directly from the connection.
+	default:
+		data, err := readLimit(resp.Body, 4<<20)
+		if err != nil {
+			return nil, err
+		}
+		reader = bytes.NewReader(data)
 	}
 	var value object
-	if decode(data, &value) != nil || value == nil {
+	if decodeReader(reader, &value) != nil || value == nil {
 		return nil, errors.New("invalid upstream JSON object")
 	}
 	if op.output != nil && op.output.Validate(value) != nil {

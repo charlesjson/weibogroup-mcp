@@ -5,14 +5,11 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"maps"
 	"strconv"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
-
-const pageBytes = 24000
 
 func pick(v object, keys ...string) object {
 	out := object{}
@@ -67,9 +64,9 @@ type pageCursor struct {
 	Offset          int
 }
 
-func messagePage(ctx context.Context, c connection, op *operation, name string, args object) (*mcp.CallToolResult, error) {
+func (a archive) messagePage(ctx context.Context, c connection, op *operation, name string, args object) (*mcp.CallToolResult, error) {
 	full := args["detail"] == "full" || args["raw"] == "1"
-	presentation := object{"maxPageBytes": pageBytes, "detail": "full", "messageTextTruncated": false}
+	presentation := object{"detail": "full", "messageTextTruncated": false}
 	if !full {
 		presentation["detail"] = "compact"
 		presentation["omittedFields"] = []string{"senderAvatarUrl", "senderProfileUrl", "rawJson", "search", "assets.metadata", "quote.nested", "quote.quotedContent"}
@@ -93,61 +90,59 @@ func messagePage(ctx context.Context, c connection, op *operation, name string, 
 		}
 		return contextPage(ctx, c, op, args, full, presentation)
 	}
-	for {
-		args["limit"] = limit
-		v, err := c.execute(ctx, op, args)
-		if err != nil {
-			return nil, err
+	var connectionID string
+	if name == "searchMessages" {
+		connectionID = digest([]string{c.BaseURL, c.Key})
+		if supplied, ok := args["cursor"].(string); ok {
+			raw, err := a.cursors.resolve(connectionID, supplied)
+			if err != nil {
+				return nil, err
+			}
+			args["cursor"] = raw
 		}
-		messages := v["messages"].([]any)
-		v["messages"] = project(messages, full)
-		v["presentation"] = presentation
-		if name == "searchMessages" {
-			p := v["pagination"].(object)
-			more := v["nextCursor"] != nil
-			p["complete"] = !more && p["complete"] != false && p["truncated"] != true
-			p["truncated"] = more || p["truncated"] == true
-			p["returnedMessageCount"] = len(messages)
-		} else {
-			dir, field, index := "older", "beforeMessageId", 0
-			if args["afterMessageId"] != nil {
-				dir, field, index = "newer", "afterMessageId", len(messages)-1
-			}
-			p := object{"direction": dir, "returnedMessageCount": len(messages), "hasMore": nil, "continuation": nil}
-			if len(messages) < limit {
-				p["hasMore"] = false
-			}
-			if len(messages) > 0 {
-				next := pick(args, "accountId", "groupId", "senderUid", "detail", "raw", "limit")
-				anchor := messages[index].(object)
-				next[field] = anchor["messageId"]
-				if dir == "newer" && args["afterMessageTime"] != nil {
-					next["afterMessageTime"] = anchor["messageTime"]
-					if next["afterMessageTime"] == nil {
-						next["afterMessageTime"] = 0
-					}
+	}
+	args["limit"] = limit
+	v, err := c.execute(ctx, op, args)
+	if err != nil {
+		return nil, err
+	}
+	messages := v["messages"].([]any)
+	v["messages"] = project(messages, full)
+	v["presentation"] = presentation
+	if name == "searchMessages" {
+		p := v["pagination"].(object)
+		more := v["nextCursor"] != nil
+		if raw, ok := v["nextCursor"].(string); ok {
+			p["resumeCursor"] = raw
+			v["nextCursor"] = a.cursors.remember(connectionID, raw)
+		}
+		p["complete"] = !more && p["complete"] != false && p["truncated"] != true
+		p["truncated"] = more || p["truncated"] == true
+		p["returnedMessageCount"] = len(messages)
+	} else {
+		dir, field, index := "older", "beforeMessageId", 0
+		if args["afterMessageId"] != nil {
+			dir, field, index = "newer", "afterMessageId", len(messages)-1
+		}
+		p := object{"direction": dir, "returnedMessageCount": len(messages), "hasMore": nil, "continuation": nil}
+		if len(messages) < limit {
+			p["hasMore"] = false
+		}
+		if len(messages) > 0 {
+			next := pick(args, "accountId", "groupId", "senderUid", "detail", "raw", "limit")
+			anchor := messages[index].(object)
+			next[field] = anchor["messageId"]
+			if dir == "newer" && args["afterMessageTime"] != nil {
+				next["afterMessageTime"] = anchor["messageTime"]
+				if next["afterMessageTime"] == nil {
+					next["afterMessageTime"] = 0
 				}
-				p["continuation"] = next
 			}
-			v["pagination"] = p
+			p["continuation"] = next
 		}
-		r := textResult(v)
-		if len(r.Content[0].(*mcp.TextContent).Text) <= pageBytes {
-			return r, nil
-		}
-		if limit == 1 || len(messages) == 0 {
-			return nil, tooLarge(messages)
-		}
-		limit = max(1, limit/2)
+		v["pagination"] = p
 	}
-}
-func tooLarge(page []any) error {
-	var key object
-	if len(page) > 0 {
-		key = pick(page[0].(object), "accountId", "groupId", "messageId")
-	}
-	b, _ := json.Marshal(object{"code": "MESSAGE_TOO_LARGE", "messageKey": key, "detailTool": "weibo_getMessagesBatch"})
-	return errors.New(string(b))
+	return textResult(v), nil
 }
 func contextPage(ctx context.Context, c connection, op *operation, args object, full bool, presentation object) (*mcp.CallToolResult, error) {
 	scope := digest([]any{pick(args, "accountId", "groupId", "messageId", "raw"), strconv.Itoa(intVal(args, "before", 5)), strconv.Itoa(intVal(args, "after", 5)), full})
@@ -169,31 +164,23 @@ func contextPage(ctx context.Context, c connection, op *operation, args object, 
 		return nil, errors.New("CONTEXT_PAGE_STALE: restart at the first page")
 	}
 	start := cursor.Offset
-	for count := min(intVal(args, "pageSize", 10), len(all)-start); count >= 0; count-- {
-		end := start + count
-		page := all[start:end]
-		more := end < len(all)
-		included := false
-		for _, m := range page {
-			if m.(object)["messageId"] == args["messageId"] {
-				included = true
-			}
-		}
-		v["messages"] = project(page, full)
-		v["presentation"] = presentation
-		v["nextPageCursor"] = nil
-		if more {
-			b, _ := json.Marshal(pageCursor{scope, snapshot, end})
-			v["nextPageCursor"] = base64.RawURLEncoding.EncodeToString(b)
-		}
-		v["pagination"] = object{"scope": "requested-context-window", "complete": !more, "truncated": more, "returnedMessageCount": count, "totalMessageCount": len(all), "targetIncluded": included}
-		r := textResult(v)
-		if len(r.Content[0].(*mcp.TextContent).Text) <= pageBytes {
-			return r, nil
-		}
-		if count <= 1 {
-			return nil, tooLarge(page)
+	count := min(intVal(args, "pageSize", 10), len(all)-start)
+	end := start + count
+	page := all[start:end]
+	more := end < len(all)
+	included := false
+	for _, m := range page {
+		if m.(object)["messageId"] == args["messageId"] {
+			included = true
 		}
 	}
-	return nil, fmt.Errorf("invalid context window")
+	v["messages"] = project(page, full)
+	v["presentation"] = presentation
+	v["nextPageCursor"] = nil
+	if more {
+		b, _ := json.Marshal(pageCursor{scope, snapshot, end})
+		v["nextPageCursor"] = base64.RawURLEncoding.EncodeToString(b)
+	}
+	v["pagination"] = object{"scope": "requested-context-window", "complete": !more, "truncated": more, "returnedMessageCount": count, "totalMessageCount": len(all), "targetIncluded": included}
+	return textResult(v), nil
 }

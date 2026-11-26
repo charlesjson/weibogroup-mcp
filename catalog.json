@@ -3676,7 +3676,7 @@
     "tool": {
       "name": "searchMessages",
       "title": "List/search messages with cursor pagination",
-      "description": "按账号、群、日期、发送者或表达式查消息原文。每次返回一页，默认 10 条、最多 20 条，长消息可能使本页更短。只需正文时可传 includeSearchMetadata=false。需要下一页时把 nextCursor 原样传给 cursor，保持筛选和排序一致。语义检索用来发现候选，核验引文用 weibo_getMessageContext。",
+      "description": "按账号、群、日期、发送者或表达式查消息原文。每次返回一页，默认 10 条、最多 20 条。只需正文时可传 includeSearchMetadata=false。续页把短码 nextCursor 原样传给 cursor，保持筛选和排序一致。重连或短码失效时，可用同页的 pagination.resumeCursor。语义检索用来发现候选，核验引文用 weibo_getMessageContext。",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -3729,7 +3729,7 @@
             "minimum": 1,
             "maximum": 20,
             "default": 10,
-            "description": "Maximum messages in this one page: default 10, at most 20. May be reduced to fit the output byte budget. Follow the returned continuation when needed."
+            "description": "Messages per page: default 10, maximum 20. Follow the returned continuation."
           },
           "cursor": {
             "type": "string",
@@ -4223,7 +4223,7 @@
     "tool": {
       "name": "getMessagesBatch",
       "title": "Fetch multiple messages in one request",
-      "description": "按已知 accountId、groupId、messageId 组合键读取原文和详情，并报告缺失项。遇到 MESSAGE_TOO_LARGE 时，把错误中的 messageKey 放入 keys 数组，单条读取。",
+      "description": "按已知 accountId、groupId、messageId 组合键读取原文和详情，并报告缺失项。超长消息用 weibo_readMessagePart 分段读取。",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -5340,7 +5340,7 @@
             "minimum": 1,
             "maximum": 20,
             "default": 10,
-            "description": "Maximum messages returned on this context page; may be smaller due to the output byte budget."
+            "description": "Messages per page: default 10, maximum 20. Follow the returned continuation."
           },
           "pageCursor": {
             "type": "string",
@@ -5818,7 +5818,7 @@
             "minimum": 1,
             "maximum": 20,
             "default": 10,
-            "description": "Maximum messages in this one page: default 10, at most 20. May be reduced to fit the output byte budget. Follow the returned continuation when needed."
+            "description": "Messages per page: default 10, maximum 20. Follow the returned continuation."
           },
           "beforeMessageId": {
             "type": "string",
@@ -17937,6 +17937,297 @@
       },
       "annotations": {
         "title": "Inspect recent owned notification delivery outcomes",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "route": "/api/v1/posts/read",
+    "bindings": [
+      {
+        "name": "accountId",
+        "location": "body",
+        "required": true
+      },
+      {
+        "name": "url",
+        "location": "body",
+        "required": false
+      },
+      {
+        "name": "groupId",
+        "location": "body",
+        "required": false
+      },
+      {
+        "name": "messageId",
+        "location": "body",
+        "required": false
+      },
+      {
+        "name": "assetKey",
+        "location": "body",
+        "required": false
+      },
+      {
+        "name": "assetType",
+        "location": "body",
+        "required": false
+      },
+      {
+        "name": "refresh",
+        "location": "body",
+        "required": false
+      }
+    ],
+    "body": true,
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "readAt",
+        "complete",
+        "post"
+      ],
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": [
+            "archive",
+            "api",
+            "page"
+          ]
+        },
+        "readAt": {
+          "type": "string"
+        },
+        "archivedAt": {
+          "type": "string"
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "post": {
+          "anyOf": [
+            {
+              "type": "object",
+              "required": [
+                "id",
+                "url",
+                "author",
+                "publishedAt",
+                "text",
+                "complete"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "url": {
+                  "type": "string"
+                },
+                "author": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "publishedAt": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                },
+                "complete": {
+                  "type": "boolean"
+                },
+                "quotedPost": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      }
+    },
+    "tool": {
+      "name": "readPost",
+      "title": "Read one Weibo post with an owned account",
+      "description": "读取单篇微博原文。传 accountId 和微博详情链接（支持 t.cn），或从群消息复制 groupId、messageId、assetKey（必要时附 assetType）。优先读取归档；需要最新内容时传 refresh=true。区分转发评论和 post.quotedPost，只在 complete=true 时引用为完整正文。",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "groupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "messageId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "assetKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "assetType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "refresh": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "accountId"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source",
+          "readAt",
+          "complete",
+          "post"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "archive",
+              "api",
+              "page"
+            ]
+          },
+          "readAt": {
+            "type": "string"
+          },
+          "archivedAt": {
+            "type": "string"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "post": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "id",
+                  "url",
+                  "author",
+                  "publishedAt",
+                  "text",
+                  "complete"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "author": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "publishedAt": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "complete": {
+                    "type": "boolean"
+                  },
+                  "quotedPost": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                },
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "title": "Read one Weibo post with an owned account",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,

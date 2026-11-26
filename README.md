@@ -1,6 +1,6 @@
 # WeiboGroup MCP
 
-用 Go 编写的本地 stdio MCP 服务，可接入 LM Studio、DeepSeek Harness 和其他支持 stdio 的客户端。它使用微博群聊归档后台的 AI API，提供 46 个工具，包含超长消息分段读取。
+用 Go 编写的本地 stdio MCP 服务，可接入 LM Studio、DeepSeek Harness 和其他支持 stdio 的客户端。它使用微博群聊归档后台的 AI API，提供 47 个工具，包含单篇微博原文读取和超长消息分段读取。
 
 ## 下载
 
@@ -66,8 +66,8 @@ dsh plugin --profile web add github:charlesjson/weibogroup-mcp#v0.1.2
 
 ## 工具与文件
 
-- 账号、群和成员发现，历史消息搜索、上下文、时间线、关键词与发言统计。消息页默认 10 条，最多 20 条和 24,000 字节。搜索续用 nextCursor，上下文续用 nextPageCursor，窗口续用 pagination.continuation。
-- 客户端需要小段原文时，可调用 `weibo_readMessagePart`，通过 `partBytes` 选择每段长度，并按 `nextCursor` 续读。支持 `GET /api/v1/messages/part` 的后台每段最多传输 1 MiB 正文，每次重新检查归属、权限和内容版本。旧后台沿用批量读取。
+- 账号、群和成员发现，历史消息搜索、上下文、时间线、关键词与发言统计。消息页默认 10 条，最多 20 条，超长正文随页完整返回。搜索续用短码 nextCursor，跨 MCP 进程可使用原页的 pagination.resumeCursor，上下文续用 nextPageCursor，窗口续用 pagination.continuation。
+- 列表输出使用紧凑 JSON。客户端需要小段原文时，可调用 `weibo_readMessagePart`，通过 `partBytes` 选择每段长度，并按 `nextCursor` 续读。支持 `GET /api/v1/messages/part` 的后台每段最多传输 1 MiB 正文，每次重新检查归属、权限和内容版本。旧后台沿用批量读取。
 - 图片工具接收消息中的资源标识，校验绑定和 SHA-256 后返回 MCP 图片内容。图片上限 20 MiB，需要客户端和模型支持图片输入。
 - 导出工具复用后台消息导出（CSV、XLSX、JSON）和个人阅读版导出（Markdown+图片 ZIP）。历史 PDF 任务在有效期内仍可查询和下载。任务 ready 后调用 weibo_downloadExport，文件默认保存到 ~/Downloads/weibogroup 下的独立目录。可用 WEIBOGROUP_EXPORT_DIR 指定目录。返回值含绝对路径、字节数和覆盖信息，单文件上限 64 MiB。
 - 监控规则、命中记录、通知投递和诊断，以及历史采集任务的创建、暂停、恢复、取消和重试。可用权限以当前 Token 为准。
@@ -79,6 +79,8 @@ CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o dist/weibogroup-mcp .
 ```
 
 Go 版本要求见 go.mod。跨平台打包使用 scripts/release.sh。协议集成测试使用 Node.js 22.19+ 和独立的 TypeScript MCP 客户端，运行 `npm ci && npm test`。更新工具契约时，在指定版本的 dsh-weibogroup 仓库完成构建，再运行 `node scripts/sync-catalog.mjs /path/to/dsh-weibogroup`。
+
+单篇微博用 `weibo_readPost` 读取。例如传入 `{"accountId":"你的账号 ID","url":"https://weibo.com/detail/3501756485200075"}`。也可以传入群消息的附件组合键。需要实时刷新时设置 `refresh=true`，检查 `complete` 和 `source` 后再引用。
 
 ### 群聊未读位置
 

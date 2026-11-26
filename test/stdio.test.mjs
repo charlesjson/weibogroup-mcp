@@ -42,6 +42,16 @@ test('the release executable discovers and calls tools through stdio', async t =
       })
       return
     }
+    if (path === '/api/v1/messages') {
+      const cursor = new URL(req.url, 'http://localhost').searchParams.get('cursor')
+      const cursors = Array.from({ length: 3 }, (_, i) => 'a'.repeat(314) + i)
+      const page = cursor === null ? 0 : cursors.indexOf(cursor) + 1
+      if (cursor !== null && page === 0) return res.writeHead(400).end()
+      return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+        messages: [], search: null, nextCursor: cursors[page] ?? null,
+        pagination: { complete: page === 3, pagesFetched: 1, returnedMessageCount: 0, truncated: false },
+      }))
+    }
     if (path === '/api/v1/accounts') {
       return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(
         emptyAccounts))
@@ -73,7 +83,7 @@ test('the release executable discovers and calls tools through stdio', async t =
     env: { WEIBOGROUP_CONNECTION_FILE: connection, WEIBOGROUP_EXPORT_DIR: exportDir },
   }))
   const { tools } = await client.listTools()
-  assert.equal(new Set(tools.map(tool => tool.name)).size, 47)
+  assert.equal(new Set(tools.map(tool => tool.name)).size, 48)
   assert.ok(tools.every(tool => tool.name.startsWith('weibo_')))
   assert.ok(!tools.some(tool => /sendGroup|recallGroup/.test(tool.name)))
   assert.ok(!tools.some(tool => tool.name === 'weibo_getWordCloud'))
@@ -91,6 +101,23 @@ test('the release executable discovers and calls tools through stdio', async t =
   const marked = await call('markGroupRead', { accountId:'a',groupId:'g',messageId:'101' })
   assert.ok(!marked.isError)
   assert.match(marked.content[0].text, /firstUnreadMessageId/)
+  let cursor
+  let resumeCursor
+  for (let page = 1; page <= 4; page++) {
+    const result = await call('searchMessages', cursor ? { cursor } : {})
+    assert.ok(!result.isError)
+    cursor = result.structuredContent.nextCursor
+    if (page < 4) {
+      assert.match(cursor, /^pg_[a-f0-9]{16}$/)
+      resumeCursor = result.structuredContent.pagination.resumeCursor
+      assert.equal(resumeCursor.length, 315)
+    }
+  }
+  assert.equal(cursor, null)
+  assert.equal((await call('searchMessages', { cursor: resumeCursor })).structuredContent.nextCursor, null)
+  const invalid = await call('searchMessages', { cursor: 'pg_unknown' })
+  assert.equal(invalid.isError, true)
+  assert.match(invalid.content[0].text, /resumeCursor/)
   const picture = await call('readMessageImage', key)
   assert.deepEqual(picture.content[1], { type: 'image', mimeType: 'image/png', data: image.toString('base64') })
   const file = (await call('downloadExport', { id })).structuredContent
