@@ -76,6 +76,9 @@ func messagePage(ctx context.Context, c connection, op *operation, name string, 
 		presentation["detailTool"] = "getMessagesBatch"
 	}
 	limit := intVal(args, "limit", 10)
+	if args["afterMessageTime"] != nil && args["afterMessageId"] == nil {
+		return nil, errors.New("afterMessageTime requires afterMessageId")
+	}
 	if args["beforeMessageId"] != nil && args["afterMessageId"] != nil {
 		return nil, errors.New("beforeMessageId and afterMessageId are mutually exclusive")
 	}
@@ -116,7 +119,14 @@ func messagePage(ctx context.Context, c connection, op *operation, name string, 
 			}
 			if len(messages) > 0 {
 				next := pick(args, "accountId", "groupId", "senderUid", "detail", "raw", "limit")
-				next[field] = messages[index].(object)["messageId"]
+				anchor := messages[index].(object)
+				next[field] = anchor["messageId"]
+				if dir == "newer" && args["afterMessageTime"] != nil {
+					next["afterMessageTime"] = anchor["messageTime"]
+					if next["afterMessageTime"] == nil {
+						next["afterMessageTime"] = 0
+					}
+				}
 				p["continuation"] = next
 			}
 			v["pagination"] = p

@@ -1,6 +1,6 @@
 {
   "listAccounts": "列出当前密钥可见的采集账号及其归档数量。按群名找群可直接用 weibo_listGroups。下一页将 nextCursor 原样传给 cursor。",
-  "listGroups": "按群名定位归档时先调用此工具。用 q 跨账号找群，后续查询使用同一条结果的 accountId 和 groupId。涉及完整性时检查 hasOpenGap 和 openGapCount。",
+  "listGroups": "按群名定位归档时先调用此工具。用 q 跨账号找群，后续查询使用同一条结果的 accountId 和 groupId。涉及完整性时检查 hasOpenGap 和 openGapCount。 支持未读状态的服务同时返回 unreadCount 和 firstUnreadMessageId。",
   "listGroupMembers": "按昵称或 UID 查指定群的成员。先用 q 和 limit=20 定位，再用返回的 UID 筛选该成员发送的消息。遇到同名成员时核对身份。",
   "listUsers": "跨群按昵称或 UID 查已归档的用户资料，用 q 缩小范围。限定一个群时，同时提供 accountId 和 groupId。",
   "getUserProfile": "按已知 UID 读取一人的归档资料。404 表示尚未找到可见资料。",
@@ -9,7 +9,7 @@
   "getMessagesBatch": "按已知 accountId、groupId、messageId 组合键读取原文和详情，并报告缺失项。遇到 MESSAGE_TOO_LARGE 时，把错误中的 messageKey 放入 keys 数组，单条读取。",
   "getAssetsBatch": "批量读取附件元数据。键取自消息的 assets，保留所属消息和 assetType。需要看图时再用 weibo_readMessageImage。",
   "getMessageContext": "核验一条引文及其前后文。before、after 定义总窗口，默认各 5 条。pageSize 控制本页大小。将 nextPageCursor 传给 pageCursor 并保持窗口参数一致，直到 pagination.targetIncluded 为真才可核验目标。遇 CONTEXT_PAGE_STALE 从首页重读。",
-  "getMessageWindow": "从消息 ID 向前或向后浏览原文。省略锚点读取最新窗口，指定方向时只传 beforeMessageId 或 afterMessageId。锚点本身不在结果中。继续翻页直接使用 pagination.continuation；hasMore 为 null 表示尚待确认。",
+  "getMessageWindow": "从消息 ID 向前或向后浏览原文。省略锚点读取最新窗口，指定方向时只传 beforeMessageId 或 afterMessageId。锚点本身不在结果中。继续翻页直接使用 pagination.continuation；hasMore 为 null 表示尚待确认。 保存过锚点时间时，可同时传 afterMessageTime（Unix 秒），即使锚点已被删除也能续读。",
   "findFirstMessageInRange": "查指定账号和群在给定日期范围内最早一条归档消息的 ID，用来定位时间边界。空结果表示该范围内未找到可见记录。",
   "getMessageTimeline": "统计按日、月等周期分桶的消息量或趋势。按需限定日期、发送者和 q 表达式。汇总数量优先使用本工具，可省去逐页读取消息。",
   "getPlatformStats": "查看当前密钥所属账号范围内的归档总览。本工具无筛选参数，单群或日期趋势请用 weibo_getMessageTimeline。",
@@ -44,5 +44,6 @@
   "listNotificationChannels": "查看通知渠道配置与 Telegram 命令轮询状态。核验推送是否送达要查投递任务。按渠道过滤统计时需同时提供 platform 和 channelId。",
   "getNotificationStats": "汇总命中与投递。from、to 是任务或命中创建时间的 Unix 秒，默认最近 24 小时，最多 31 天。hitCount 按命中行计数，无投递任务时 successRate 为 null。",
   "listNotificationPushJobs": "排查跨规则的投递结果，按平台、渠道或状态分页查任务。from、to 使用创建时间的 Unix 秒，默认 24 小时，最多 31 天。失败分类只提供排查方向。",
-  "readMessagePart": "按消息键主动分段读取正文或完整归档 JSON。partBytes 设置每段原文的字节数。把 nextCursor 传给 cursor，直到为空，按顺序拼接 text。"
+  "readMessagePart": "按消息键主动分段读取正文或完整归档 JSON。partBytes 设置每段原文的字节数。把 nextCursor 传给 cursor，直到为空，按顺序拼接 text。",
+  "markGroupRead": "仅在用户要求标记已读时，将指定账号和群的阅读位置推进到这条已归档消息。返回未读数量和第一条未读消息 ID。"
 }

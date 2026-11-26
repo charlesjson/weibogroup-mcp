@@ -79,3 +79,7 @@ CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o dist/weibogroup-mcp .
 ```
 
 Go 版本要求见 go.mod。跨平台打包使用 scripts/release.sh。协议集成测试使用 Node.js 22.19+ 和独立的 TypeScript MCP 客户端，运行 `npm ci && npm test`。更新工具契约时，在指定版本的 dsh-weibogroup 仓库完成构建，再运行 `node scripts/sync-catalog.mjs /path/to/dsh-weibogroup`。
+
+### 群聊未读位置
+
+群列表中的 `unreadCount` 是当前用户的归档未读数，`firstUnreadMessageId` 可用于读取未读起点的上下文。查询归档会保留网页阅读位置。用户要求标记已读时，可调用 `weibo_markGroupRead` 并传入 accountId、groupId 和 messageId，需要 api:write。旧服务可能省略群列表的阅读字段。

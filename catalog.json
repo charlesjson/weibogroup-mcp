@@ -333,6 +333,41 @@
               "hasOpenGap"
             ],
             "properties": {
+              "readMessageId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "readMessageTime": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "unreadCount": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Visible archived messages after this owner’s reading position."
+              },
+              "firstUnreadMessageId": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "accountId": {
                 "type": "string"
               },
@@ -454,7 +489,7 @@
     "tool": {
       "name": "listGroups",
       "title": "List groups with message coverage and crawl gap status",
-      "description": "按群名定位归档时先调用此工具。用 q 跨账号找群，后续查询使用同一条结果的 accountId 和 groupId。涉及完整性时检查 hasOpenGap 和 openGapCount。",
+      "description": "按群名定位归档时先调用此工具。用 q 跨账号找群，后续查询使用同一条结果的 accountId 和 groupId。涉及完整性时检查 hasOpenGap 和 openGapCount。 支持未读状态的服务同时返回 unreadCount 和 firstUnreadMessageId。",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -520,6 +555,41 @@
                 "hasOpenGap"
               ],
               "properties": {
+                "readMessageId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "readMessageTime": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "unreadCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Visible archived messages after this owner’s reading position."
+                },
+                "firstUnreadMessageId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "accountId": {
                   "type": "string"
                 },
@@ -1232,6 +1302,169 @@
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "route": "/api/v1/accounts/{accountId}/groups/{groupId}/read-position",
+    "bindings": [
+      {
+        "name": "accountId",
+        "location": "path",
+        "required": true
+      },
+      {
+        "name": "groupId",
+        "location": "path",
+        "required": true
+      },
+      {
+        "name": "messageId",
+        "location": "body",
+        "required": true
+      }
+    ],
+    "body": true,
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "readMessageId",
+        "readMessageTime",
+        "unreadCount",
+        "firstUnreadMessageId"
+      ],
+      "properties": {
+        "readMessageId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "readMessageTime": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unreadCount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Visible archived messages after this owner’s reading position."
+        },
+        "firstUnreadMessageId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "tool": {
+      "name": "markGroupRead",
+      "title": "Advance the owner’s group reading position",
+      "description": "仅在用户要求标记已读时，将指定账号和群的阅读位置推进到这条已归档消息。返回未读数量和第一条未读消息 ID。",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^(?!\\.{1,2}$)(?=[^\\u0000-\\u001F\\u007F]*\\S)[^\\u0000-\\u001F\\u007F]+$",
+            "description": "Account identifier returned by listAccounts."
+          },
+          "groupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^(?!\\.{1,2}$)(?=[^\\u0000-\\u001F\\u007F]*\\S)[^\\u0000-\\u001F\\u007F]+$",
+            "description": "Account-scoped group identifier returned by listGroups; always pair it with accountId."
+          },
+          "messageId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^(?!\\.{1,2}$)(?=[^\\u0000-\\u001F\\u007F]*\\S)[^\\u0000-\\u001F\\u007F]+$",
+            "description": "Message identifier returned by searchMessages or another message operation."
+          }
+        },
+        "required": [
+          "accountId",
+          "groupId",
+          "messageId"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "readMessageId",
+          "readMessageTime",
+          "unreadCount",
+          "firstUnreadMessageId"
+        ],
+        "properties": {
+          "readMessageId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "readMessageTime": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unreadCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Visible archived messages after this owner’s reading position."
+          },
+          "firstUnreadMessageId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "_meta": {
+        "weibogroup/capability": "reading"
+      },
+      "annotations": {
+        "title": "Advance the owner’s group reading position",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
         "openWorldHint": false
       }
     }
@@ -5211,6 +5444,11 @@
         "required": false
       },
       {
+        "name": "afterMessageTime",
+        "location": "query",
+        "required": false
+      },
+      {
         "name": "senderUid",
         "location": "query",
         "required": false
@@ -5556,7 +5794,7 @@
     "tool": {
       "name": "getMessageWindow",
       "title": "Fetch older or newer messages relative to a message ID",
-      "description": "从消息 ID 向前或向后浏览原文。省略锚点读取最新窗口，指定方向时只传 beforeMessageId 或 afterMessageId。锚点本身不在结果中。继续翻页直接使用 pagination.continuation；hasMore 为 null 表示尚待确认。",
+      "description": "从消息 ID 向前或向后浏览原文。省略锚点读取最新窗口，指定方向时只传 beforeMessageId 或 afterMessageId。锚点本身不在结果中。继续翻页直接使用 pagination.continuation；hasMore 为 null 表示尚待确认。 保存过锚点时间时，可同时传 afterMessageTime（Unix 秒），即使锚点已被删除也能续读。",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -5595,6 +5833,12 @@
             "maxLength": 512,
             "pattern": "^(?!\\.{1,2}$)(?=[^\\u0000-\\u001F\\u007F]*\\S)[^\\u0000-\\u001F\\u007F]+$",
             "description": "Return messages newer than this ID; mutually exclusive with beforeMessageId."
+          },
+          "afterMessageTime": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Unix seconds of the saved afterMessageId. Together they resume in chronological order even if the anchor was deleted."
           },
           "senderUid": {
             "type": "string",

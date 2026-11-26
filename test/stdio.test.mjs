@@ -31,6 +31,17 @@ test('the release executable discovers and calls tools through stdio', async t =
     requests.push(req.url)
     if (req.headers.authorization !== 'Bearer ' + token) return res.writeHead(401).end()
     const path = new URL(req.url, 'http://localhost').pathname
+    if (path === '/api/v1/accounts/a/groups/g/read-position' && req.method === 'POST') {
+      let body = ''
+      req.on('data', chunk => { body += chunk })
+      req.on('end', () => {
+        assert.deepEqual(JSON.parse(body), { messageId: '101' })
+        res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+          readMessageId:'101', readMessageTime:123, unreadCount:1, firstUnreadMessageId:'102',
+        }))
+      })
+      return
+    }
     if (path === '/api/v1/accounts') {
       return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(
         emptyAccounts))
@@ -62,7 +73,7 @@ test('the release executable discovers and calls tools through stdio', async t =
     env: { WEIBOGROUP_CONNECTION_FILE: connection, WEIBOGROUP_EXPORT_DIR: exportDir },
   }))
   const { tools } = await client.listTools()
-  assert.equal(new Set(tools.map(tool => tool.name)).size, 46)
+  assert.equal(new Set(tools.map(tool => tool.name)).size, 47)
   assert.ok(tools.every(tool => tool.name.startsWith('weibo_')))
   assert.ok(!tools.some(tool => /sendGroup|recallGroup/.test(tool.name)))
   assert.ok(!tools.some(tool => tool.name === 'weibo_getWordCloud'))
@@ -77,6 +88,9 @@ test('the release executable discovers and calls tools through stdio', async t =
   assert.equal((await call('readMessageImage', {})).isError, true)
   assert.equal((await call('createUserExport', { accountId: 'a', groupId: 'g', senderUid: '123', format: 'pdf' })).isError, true)
   assert.deepEqual(requests, ['/api/v1/accounts'])
+  const marked = await call('markGroupRead', { accountId:'a',groupId:'g',messageId:'101' })
+  assert.ok(!marked.isError)
+  assert.match(marked.content[0].text, /firstUnreadMessageId/)
   const picture = await call('readMessageImage', key)
   assert.deepEqual(picture.content[1], { type: 'image', mimeType: 'image/png', data: image.toString('base64') })
   const file = (await call('downloadExport', { id })).structuredContent
