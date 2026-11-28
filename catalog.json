@@ -6656,6 +6656,323 @@
     }
   },
   {
+    "method": "GET",
+    "route": "/api/v1/accounts/{accountId}/groups/{groupId}/unread-messages",
+    "bindings": [
+      {
+        "name": "cursor",
+        "location": "query",
+        "required": false
+      },
+      {
+        "name": "limit",
+        "location": "query",
+        "required": false
+      },
+      {
+        "name": "accountId",
+        "location": "path",
+        "required": true
+      },
+      {
+        "name": "groupId",
+        "location": "path",
+        "required": true
+      }
+    ],
+    "body": false,
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "messages",
+        "unreadCount",
+        "sampled",
+        "throughMessageId",
+        "nextCursor",
+        "missingMessageIds"
+      ],
+      "properties": {
+        "messages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "messageId",
+              "messageTime",
+              "senderUid",
+              "senderName",
+              "messageKind",
+              "content",
+              "recalled",
+              "contentTruncated",
+              "citationUrl"
+            ],
+            "properties": {
+              "messageId": {
+                "type": "string"
+              },
+              "messageTime": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "senderUid": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "senderName": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "messageKind": {
+                "type": "string"
+              },
+              "content": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "recalled": {
+                "type": "boolean"
+              },
+              "contentTruncated": {
+                "type": "boolean"
+              },
+              "citationUrl": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "unreadCount": {
+          "type": "integer"
+        },
+        "sampled": {
+          "type": "boolean",
+          "description": "More than 100,000 unread messages. The snapshot contains the first and last 50,000."
+        },
+        "throughMessageId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "missingMessageIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "tool": {
+      "name": "getUnreadMessages",
+      "title": "Read unread messages for the calling agent to summarize",
+      "description": "读取指定群未读消息原文，供当前 agent 直接总结。需要 api:read。下一页传 cursor=上一页的 nextCursor，直到 nextCursor=null。引用 citationUrl；若 sampled、缺失、正文截短或提前停止则核对并说明覆盖。仅在明确要求时另行标已读。",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "type": "string",
+            "pattern": "^[a-f0-9-]{36}\\.[1-9][0-9]{0,5}$",
+            "description": "Opaque nextCursor from the same group. Omit on the first request."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "default": 10,
+            "description": "Number of snapshot messages per page, up to 20."
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "Owned account ID from listGroups."
+          },
+          "groupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "Group ID from the same listGroups row."
+          }
+        },
+        "required": [
+          "accountId",
+          "groupId"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "messages",
+          "unreadCount",
+          "sampled",
+          "throughMessageId",
+          "nextCursor",
+          "missingMessageIds"
+        ],
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "messageId",
+                "messageTime",
+                "senderUid",
+                "senderName",
+                "messageKind",
+                "content",
+                "recalled",
+                "contentTruncated",
+                "citationUrl"
+              ],
+              "properties": {
+                "messageId": {
+                  "type": "string"
+                },
+                "messageTime": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "senderUid": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "senderName": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "messageKind": {
+                  "type": "string"
+                },
+                "content": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "recalled": {
+                  "type": "boolean"
+                },
+                "contentTruncated": {
+                  "type": "boolean"
+                },
+                "citationUrl": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "unreadCount": {
+            "type": "integer"
+          },
+          "sampled": {
+            "type": "boolean",
+            "description": "More than 100,000 unread messages. The snapshot contains the first and last 50,000."
+          },
+          "throughMessageId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missingMessageIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "annotations": {
+        "title": "Read unread messages for the calling agent to summarize",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  {
     "method": "POST",
     "route": "/api/v1/exports/messages",
     "bindings": [

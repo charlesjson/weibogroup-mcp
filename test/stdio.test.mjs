@@ -42,6 +42,13 @@ test('the release executable discovers and calls tools through stdio', async t =
       })
       return
     }
+    if (req.method === 'GET' && path === '/api/v1/accounts/a/groups/g/unread-messages') {
+      return res.writeHead(200, { 'content-type':'application/json' }).end(JSON.stringify({
+        messages:[{ messageId:'102', senderUid:'7', senderName:'Alice', messageTime:123, messageKind:'text',
+          recalled:false, content:'原文', contentTruncated:false, citationUrl:'https://archive.example/?messageId=102' }],
+        unreadCount:1, sampled:false, missingMessageIds:[], throughMessageId:'102', nextCursor:null,
+      }))
+    }
     if (path === '/api/v1/messages') {
       const cursor = new URL(req.url, 'http://localhost').searchParams.get('cursor')
       const cursors = Array.from({ length: 3 }, (_, i) => 'a'.repeat(314) + i)
@@ -83,7 +90,7 @@ test('the release executable discovers and calls tools through stdio', async t =
     env: { WEIBOGROUP_CONNECTION_FILE: connection, WEIBOGROUP_EXPORT_DIR: exportDir },
   }))
   const { tools } = await client.listTools()
-  assert.equal(new Set(tools.map(tool => tool.name)).size, 48)
+  assert.equal(new Set(tools.map(tool => tool.name)).size, 49)
   assert.ok(tools.every(tool => tool.name.startsWith('weibo_')))
   assert.ok(!tools.some(tool => /sendGroup|recallGroup/.test(tool.name)))
   assert.ok(!tools.some(tool => tool.name === 'weibo_getWordCloud'))
@@ -98,6 +105,10 @@ test('the release executable discovers and calls tools through stdio', async t =
   assert.equal((await call('readMessageImage', {})).isError, true)
   assert.equal((await call('createUserExport', { accountId: 'a', groupId: 'g', senderUid: '123', format: 'pdf' })).isError, true)
   assert.deepEqual(requests, ['/api/v1/accounts'])
+  const evidence = await call('getUnreadMessages', { accountId:'a', groupId:'g' })
+  assert.ok(!evidence.isError)
+  assert.equal(evidence.structuredContent.messages[0].content, '原文')
+  assert.equal(evidence.structuredContent.nextCursor, null)
   const marked = await call('markGroupRead', { accountId:'a',groupId:'g',messageId:'101' })
   assert.ok(!marked.isError)
   assert.match(marked.content[0].text, /firstUnreadMessageId/)

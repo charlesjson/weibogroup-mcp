@@ -1,4 +1,5 @@
 {
+  "getUnreadMessages": "读取指定群未读消息原文，供当前 agent 直接总结。需要 api:read。下一页传 cursor=上一页的 nextCursor，直到 nextCursor=null。引用 citationUrl；若 sampled、缺失、正文截短或提前停止则核对并说明覆盖。仅在明确要求时另行标已读。",
   "listAccounts": "列出当前密钥可见的采集账号及其归档数量。按群名找群可直接用 weibo_listGroups。下一页将 nextCursor 原样传给 cursor。",
   "listGroups": "按群名定位归档时先调用此工具。用 q 跨账号找群，后续查询使用同一条结果的 accountId 和 groupId。涉及完整性时检查 hasOpenGap 和 openGapCount。 支持未读状态的服务同时返回 unreadCount 和 firstUnreadMessageId。",
   "listGroupMembers": "按昵称或 UID 查指定群的成员。先用 q 和 limit=20 定位，再用返回的 UID 筛选该成员发送的消息。遇到同名成员时核对身份。",

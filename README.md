@@ -1,6 +1,10 @@
 # WeiboGroup MCP
 
-用 Go 编写的本地 stdio MCP 服务，可接入 LM Studio、DeepSeek Harness 和其他支持 stdio 的客户端。它使用微博群聊归档后台的 AI API，提供 47 个工具，包含单篇微博原文读取和超长消息分段读取。
+用 Go 编写的本地 stdio MCP 服务，可接入 LM Studio、DeepSeek Harness 和其他支持 stdio 的客户端。它使用微博群聊归档后台的 AI API，提供 49 个工具，包含单篇微博原文读取和超长消息分段读取。
+
+用户可以直接要求「总结产品群的未读消息」。
+
+使用 `weibo_getUnreadMessages`（`api:read`）按页读取原文。当前会话的模型根据原文生成摘要并引用消息链接，阅读位置会保留。
 
 ## 下载
 
