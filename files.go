@@ -100,6 +100,16 @@ func (a archive) download(ctx context.Context, c connection, id string) (*mcp.Ca
 	if job["id"] != id {
 		return nil, errors.New("EXPORT_JOB_MISMATCH")
 	}
+	if job["status"] == "canceled" {
+		return nil, errors.New("EXPORT_CANCELED: export job was canceled")
+	}
+	if job["status"] == "failed" {
+		code, _ := job["errorCode"].(string)
+		if !apiErrorCode.MatchString(code) {
+			code = "EXPORT_FAILED"
+		}
+		return nil, fmt.Errorf("EXPORT_JOB_FAILED: %s", code)
+	}
 	if job["status"] != "ready" {
 		return nil, fmt.Errorf("export status %v, check weibo_getExportJob", job["status"])
 	}

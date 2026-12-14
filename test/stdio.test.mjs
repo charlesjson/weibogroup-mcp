@@ -42,6 +42,11 @@ test('the release executable discovers and calls tools through stdio', async t =
       })
       return
     }
+    if (path === '/api/v1/accounts/a/groups/g/read-all' && req.method === 'POST') {
+      return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+        readMessageId: '102', readMessageTime: 123, unreadCount: 0, firstUnreadMessageId: null,
+      }))
+    }
     if (req.method === 'GET' && path === '/api/v1/accounts/a/groups/g/unread-messages') {
       return res.writeHead(200, { 'content-type':'application/json' }).end(JSON.stringify({
         messages:[{ messageId:'102', senderUid:'7', senderName:'Alice', messageTime:123, messageKind:'text',
@@ -50,7 +55,33 @@ test('the release executable discovers and calls tools through stdio', async t =
       }))
     }
     if (path === '/api/v1/messages') {
-      const cursor = new URL(req.url, 'http://localhost').searchParams.get('cursor')
+      const searchParams = new URL(req.url, 'http://localhost').searchParams
+      if (searchParams.get('searchMode') === 'hybrid') {
+        return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+          messages: [{
+            accountId: 'a', groupId: 'g', groupName: 'G', messageId: '102', messageTime: 123,
+            senderUid: '7', senderName: 'Alice', senderAvatarUrl: null, senderProfileUrl: null,
+            content: '语义与关键词命中消息', messageType: 321, subType: null, mediaType: 0,
+            recallStatus: null, isRecalled: false, isSystem: false, messageKind: 'user_message',
+            assets: [],
+            search: {
+              score: 0.91, mode: 'hybrid', matchSource: 'hybrid', lexicalScore: 0.7, semanticScore: 0.88,
+              snippet: '语义与关键词命中消息',
+              highlights: [{ field: 'content', start: 3, end: 6, matchedText: '关键词' }],
+              snippetHighlights: [{ start: 3, end: 6 }],
+            },
+          }],
+          nextCursor: null,
+          search: {
+            requestedMode: 'hybrid', appliedMode: 'hybrid', semanticApplied: true,
+            fallbackReason: null, fallbackDetail: null, embeddingModel: 'text-embedding-3-small',
+            candidateLimit: 200, semanticCandidateCount: 12, lexicalCandidateCount: 5,
+            candidateSetTruncated: false, tookMs: 24, embeddingMs: 9, embeddingCached: true, indexCoverage: 0.95,
+          },
+          pagination: { complete: true, pagesFetched: 1, returnedMessageCount: 1, truncated: false },
+        }))
+      }
+      const cursor = searchParams.get('cursor')
       const cursors = Array.from({ length: 3 }, (_, i) => 'a'.repeat(314) + i)
       const page = cursor === null ? 0 : cursors.indexOf(cursor) + 1
       if (cursor !== null && page === 0) return res.writeHead(400).end()
@@ -90,10 +121,13 @@ test('the release executable discovers and calls tools through stdio', async t =
     env: { WEIBOGROUP_CONNECTION_FILE: connection, WEIBOGROUP_EXPORT_DIR: exportDir },
   }))
   const { tools } = await client.listTools()
-  assert.equal(new Set(tools.map(tool => tool.name)).size, 49)
+  assert.equal(new Set(tools.map(tool => tool.name)).size, 57)
   assert.ok(tools.every(tool => tool.name.startsWith('weibo_')))
-  assert.ok(!tools.some(tool => /sendGroup|recallGroup/.test(tool.name)))
+  assert.ok(!tools.some(tool => /sendGroup|recallGroup|sendDirectMessage|recallDirectMessage|deleteDirectMessage|destroyAllPublicDirectMessages|setDirectMessageBlock|setPublicDirectMessageBlock|setConversationPin|setGroupNotificationSetting|markDirectMessageRead|fetchGroupMessagesLive|fetchDirectMessagesLive|syncWeiboEmojis/.test(tool.name)))
   assert.ok(!tools.some(tool => tool.name === 'weibo_getWordCloud'))
+  assert.ok(tools.some(tool => tool.name === 'weibo_markGroupAllRead'))
+  assert.ok(tools.some(tool => tool.name === 'weibo_listDirectMessageContacts'))
+  assert.ok(tools.some(tool => tool.name === 'weibo_resolveShortUrl'))
   const createUser = tools.find(tool => tool.name === 'weibo_createUserExport')
   assert.deepEqual(createUser.inputSchema.properties.format.enum, ['zip'])
   const call = (name, args = {}) => client.callTool({ name: 'weibo_' + name, arguments: args })
@@ -112,6 +146,16 @@ test('the release executable discovers and calls tools through stdio', async t =
   const marked = await call('markGroupRead', { accountId:'a',groupId:'g',messageId:'101' })
   assert.ok(!marked.isError)
   assert.match(marked.content[0].text, /firstUnreadMessageId/)
+  const markedAll = await call('markGroupAllRead', { accountId:'a', groupId:'g' })
+  assert.ok(!markedAll.isError)
+  assert.equal(markedAll.structuredContent.unreadCount, 0)
+  const hybrid = await call('searchMessages', { q: '关键词', sort: 'relevance', searchMode: 'hybrid', detail: 'full' })
+  assert.ok(!hybrid.isError, hybrid.content[0].text)
+  assert.equal(hybrid.structuredContent.search.tookMs, 24)
+  assert.equal(hybrid.structuredContent.search.embeddingCached, true)
+  assert.equal(hybrid.structuredContent.search.indexCoverage, 0.95)
+  assert.equal(hybrid.structuredContent.messages[0].search.matchSource, 'hybrid')
+  assert.deepEqual(hybrid.structuredContent.messages[0].search.snippetHighlights, [{ start: 3, end: 6 }])
   let cursor
   let resumeCursor
   for (let page = 1; page <= 4; page++) {
@@ -145,6 +189,26 @@ test('the release executable discovers and calls tools through stdio', async t =
   shortDownload = true
   assert.equal((await call('downloadExport', { id })).isError, true)
   assert.deepEqual(await readdir(exportDir), previous)
+  Object.assign(job, {
+    status: 'running', startedAt: 2, finishedAt: null, expiresAt: null, filename: null, contentType: null, size: null,
+    progress: { stage: 'packaging', processed: 50, total: 100, assetsDone: 5, assetsTotal: 10, bytesWritten: 2048, percent: 50, updatedAt: 3 },
+    params: { from: '2026-12-01', to: '2026-12-14', keyword: 'a;b' },
+  })
+  const runningJob = await call('getExportJob', { id })
+  assert.ok(!runningJob.isError, runningJob.content[0].text)
+  assert.equal(runningJob.structuredContent.job.progress.stage, 'packaging')
+  Object.assign(job, { status: 'canceled', errorCode: 'EXPORT_CANCELED', errorMessage: 'Export was canceled' })
+  delete job.progress
+  const canceledJob = await call('getExportJob', { id })
+  assert.ok(!canceledJob.isError, canceledJob.content[0].text)
+  assert.equal(canceledJob.structuredContent.job.status, 'canceled')
+  const canceledDownload = await call('downloadExport', { id })
+  assert.equal(canceledDownload.isError, true)
+  assert.match(canceledDownload.content[0].text, /EXPORT_CANCELED/)
+  Object.assign(job, { status: 'failed', errorCode: 'EXPORT_TOO_LARGE', errorMessage: 'Too large' })
+  const failedDownload = await call('downloadExport', { id })
+  assert.equal(failedDownload.isError, true)
+  assert.match(failedDownload.content[0].text, /EXPORT_JOB_FAILED: EXPORT_TOO_LARGE/)
 })
 
 test('flags and environment bind each API endpoint to its own key', async t => {

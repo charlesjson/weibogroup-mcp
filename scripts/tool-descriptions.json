@@ -6,7 +6,7 @@
   "listUsers": "跨群按昵称或 UID 查已归档的用户资料，用 q 缩小范围。限定一个群时，同时提供 accountId 和 groupId。",
   "getUserProfile": "按已知 UID 读取一人的归档资料。404 表示尚未找到可见资料。",
   "getUsersBatch": "已掌握多个 UID 时一次读取这些人的资料。结果按请求顺序返回，并标记缺失项。",
-  "searchMessages": "按账号、群、日期、发送者或表达式查消息原文。每次返回一页，默认 10 条、最多 20 条。只需正文时可传 includeSearchMetadata=false。续页把短码 nextCursor 原样传给 cursor，保持筛选和排序一致。重连或短码失效时，可用同页的 pagination.resumeCursor。语义检索用来发现候选，核验引文用 weibo_getMessageContext。",
+  "searchMessages": "按账号、群、日期、发送者或表达式查消息原文（msgtype 支持 img/video/file/audio/link/emoticon/hongbao/weibo_status/system/recall/text）。每次返回一页，默认 10 条、最多 20 条。只需正文时可传 includeSearchMetadata=false。续页把短码 nextCursor 原样传给 cursor，保持筛选和排序一致。重连或短码失效时，可用同页的 pagination.resumeCursor。语义/混合检索需配合 sort=relevance，顶层 search 返回 tookMs、fallbackReason/fallbackDetail、indexCoverage 等诊断，detail=full 时单条含 matchSource 与 snippetHighlights；核验引文用 weibo_getMessageContext。",
   "getMessagesBatch": "按已知 accountId、groupId、messageId 组合键读取原文和详情，并报告缺失项。超长消息用 weibo_readMessagePart 分段读取。",
   "getAssetsBatch": "批量读取附件元数据。键取自消息的 assets，保留所属消息和 assetType。需要看图时再用 weibo_readMessageImage。",
   "getMessageContext": "核验一条引文及其前后文。before、after 定义总窗口，默认各 5 条。pageSize 控制本页大小。将 nextPageCursor 传给 pageCursor 并保持窗口参数一致，直到 pagination.targetIncluded 为真才可核验目标。遇 CONTEXT_PAGE_STALE 从首页重读。",
@@ -19,7 +19,7 @@
   "createMessageExport": "按账号、群、日期和可选发送者创建 CSV、XLSX 或 JSON 导出任务。keyword 接受用逗号、分号或换行分隔的字面词。返回后以 job.id 查 weibo_getExportJob。请求结果不明时先查已有任务。",
   "createUserExport": "为指定成员创建个人阅读版 ZIP（Markdown 和图片）。使用已核验的 accountId、groupId、senderUid，按后台规则过滤系统提示。用返回的任务 ID 跟踪进度。",
   "listExportJobs": "列出本用户尚未过期的导出任务，包括后台网页创建的任务。创建结果不明时先在此核对，避免重复导出。",
-  "getExportJob": "查询导出任务状态。queued 或 running 时稍后以同一 ID 重查，failed 时读取 errorCode，ready 后调用 weibo_downloadExport。用 result.truncated 和 failedAssetCount 说明覆盖情况。",
+  "getExportJob": "查询导出任务状态。queued 或 running 时可参考 progress（stage/processed/total/assetsDone/assetsTotal/percent）稍后以同一 ID 重查，failed 或 canceled 时读取 errorCode/errorMessage 并停止下载，ready 后调用 weibo_downloadExport。用 result.truncated 和 failedAssetCount 说明覆盖情况。",
   "downloadExport": "把 ready 状态的导出保存为本机文件，单文件上限 64 MiB。传任务 id，向用户交付返回的 path。coverage 为 null 表示旧任务的覆盖情况未知。",
   "readMessageImage": "读取一张归档图片供视觉模型查看。从同一条消息的 assets 复制资源标识，imageIndex 从 0 起。preview 表示缩略图，描述以返回的图片内容为准。",
   "listNotificationTargets": "查找已有 Telegram 或 Discord 投递目标，取其 platform 和目标 ID 配置监控。enabled 仅表示目标开关。",
@@ -47,5 +47,13 @@
   "listNotificationPushJobs": "排查跨规则的投递结果，按平台、渠道或状态分页查任务。from、to 使用创建时间的 Unix 秒，默认 24 小时，最多 31 天。失败分类只提供排查方向。",
   "readMessagePart": "按消息键主动分段读取正文或完整归档 JSON。partBytes 设置每段原文的字节数。把 nextCursor 传给 cursor，直到为空，按顺序拼接 text。",
   "readPost": "读取单篇微博原文。传 accountId 和微博详情链接（支持 t.cn），或从群消息复制 groupId、messageId、assetKey（必要时附 assetType）。优先读取归档；需要最新内容时传 refresh=true。区分转发评论和 post.quotedPost，只在 complete=true 时引用为完整正文。",
-  "markGroupRead": "仅在用户要求标记已读时，将指定账号和群的阅读位置推进到这条已归档消息。返回未读数量和第一条未读消息 ID。"
+  "markGroupRead": "仅在用户要求标记已读时，将指定账号和群的阅读位置推进到这条已归档消息。返回未读数量和第一条未读消息 ID。",
+  "markGroupAllRead": "仅在用户明确要求整群标已读时，将指定账号和群的阅读位置推进到最新一条可见归档消息。返回更新后的未读数量和阅读位置。",
+  "listDirectMessageContacts": "列出指定账号的 1 对 1 私信联系人。默认读取本地持久化缓存，传 refresh=1 可先向微博同步，支持 count 和离线关键词 q 筛选。",
+  "listDirectMessages": "按账号和对方数字 UID 分页读取 1 对 1 私信历史。用 maxId 向前翻页，支持 count、q 筛选；refresh=1 同步最新，backfill=1 在本地归档用尽时向微博回填更早私信。",
+  "listBilateralFriends": "通过微博 WebIM 获取指定账号的互相关注好友列表，可用 q 按昵称或 UID 筛选。",
+  "lookupWeiboUser": "按数字 UID 或昵称 screenName 通过微博 WebIM 查询单个微博用户资料，uid 与 screenName 至少传一个。",
+  "getGroupNotificationSetting": "查询指定账号在某微博群中的免打扰/消息推送设置，返回 muted 状态。",
+  "checkDirectMessageBlock": "检查指定账号对最多 50 个逗号分隔 UID 的私信屏蔽状态，传 includePublic=1 时同时返回未关注人私信屏蔽状态。",
+  "resolveShortUrl": "通过微博接口解析 t.cn 短链，返回长链接 urlLong、标题、描述及解析状态。"
 }

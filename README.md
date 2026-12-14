@@ -1,6 +1,6 @@
 # WeiboGroup MCP
 
-用 Go 编写的本地 stdio MCP 服务，可接入 LM Studio、DeepSeek Harness 和其他支持 stdio 的客户端。它使用微博群聊归档后台的 AI API，提供 49 个工具，包含单篇微博原文读取和超长消息分段读取。
+用 Go 编写的本地 stdio MCP 服务，可接入 LM Studio、DeepSeek Harness 和其他支持 stdio 的客户端。它使用微博群聊归档后台的 AI API，提供 57 个工具，包含单篇微博原文读取、私信只读查询、短链解析和超长消息分段读取。
 
 用户可以直接要求「总结产品群的未读消息」。
 
@@ -70,10 +70,10 @@ dsh plugin --profile web add github:charlesjson/weibogroup-mcp#v0.1.2
 
 ## 工具与文件
 
-- 账号、群和成员发现，历史消息搜索、上下文、时间线、关键词与发言统计。消息页默认 10 条，最多 20 条，超长正文随页完整返回。搜索续用短码 nextCursor，跨 MCP 进程可使用原页的 pagination.resumeCursor，上下文续用 nextPageCursor，窗口续用 pagination.continuation。
+- 账号、群、成员与私信联系人/历史、互关好友、微博用户查询、群免打扰状态、私信屏蔽状态和 `t.cn` 短链解析，以及历史消息搜索（含语义/混合检索诊断与高亮区间）、上下文、时间线、关键词与发言统计。消息页默认 10 条，最多 20 条，超长正文随页完整返回。搜索续用短码 nextCursor，跨 MCP 进程可使用原页的 pagination.resumeCursor，上下文续用 nextPageCursor，窗口续用 pagination.continuation。
 - 列表输出使用紧凑 JSON。客户端需要小段原文时，可调用 `weibo_readMessagePart`，通过 `partBytes` 选择每段长度，并按 `nextCursor` 续读。支持 `GET /api/v1/messages/part` 的后台每段最多传输 1 MiB 正文，每次重新检查归属、权限和内容版本。旧后台沿用批量读取。
 - 图片工具接收消息中的资源标识，校验绑定和 SHA-256 后返回 MCP 图片内容。图片上限 20 MiB，需要客户端和模型支持图片输入。
-- 导出工具复用后台消息导出（CSV、XLSX、JSON）和个人阅读版导出（Markdown+图片 ZIP）。历史 PDF 任务在有效期内仍可查询和下载。任务 ready 后调用 weibo_downloadExport，文件默认保存到 ~/Downloads/weibogroup 下的独立目录。可用 WEIBOGROUP_EXPORT_DIR 指定目录。返回值含绝对路径、字节数和覆盖信息，单文件上限 64 MiB。
+- 导出工具复用后台消息导出（CSV、XLSX、JSON）和个人阅读版导出（Markdown+图片 ZIP），支持进度（`progress`）、参数快照（`params`）和 `canceled`/`failed` 状态识别。历史 PDF 任务在有效期内仍可查询和下载。任务 ready 后调用 weibo_downloadExport，文件默认保存到 ~/Downloads/weibogroup 下的独立目录。可用 WEIBOGROUP_EXPORT_DIR 指定目录。返回值含绝对路径、字节数和覆盖信息，单文件上限 64 MiB。
 - 监控规则、命中记录、通知投递和诊断，以及历史采集任务的创建、暂停、恢复、取消和重试。可用权限以当前 Token 为准。
 
 ## 从源码构建
@@ -88,4 +88,4 @@ Go 版本要求见 go.mod。跨平台打包使用 scripts/release.sh。协议集
 
 ### 群聊未读位置
 
-群列表中的 `unreadCount` 是当前用户的归档未读数，`firstUnreadMessageId` 可用于读取未读起点的上下文。查询归档会保留网页阅读位置。用户要求标记已读时，可调用 `weibo_markGroupRead` 并传入 accountId、groupId 和 messageId，需要 api:write。旧服务可能省略群列表的阅读字段。
+群列表中的 `unreadCount` 是当前用户的归档未读数，`firstUnreadMessageId` 可用于读取未读起点的上下文。查询归档会保留网页阅读位置。用户要求标记已读时，可调用 `weibo_markGroupRead`（指定消息）或 `weibo_markGroupAllRead`（整群标已读），需要 api:write。旧服务可能省略群列表的阅读字段。

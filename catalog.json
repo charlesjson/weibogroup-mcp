@@ -377,6 +377,16 @@
               "name": {
                 "type": "string"
               },
+              "avatarUrl": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "tracked": {
                 "type": "boolean"
               },
@@ -598,6 +608,16 @@
                 },
                 "name": {
                   "type": "string"
+                },
+                "avatarUrl": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "tracked": {
                   "type": "boolean"
@@ -1462,6 +1482,156 @@
       },
       "annotations": {
         "title": "Advance the owner’s group reading position",
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "route": "/api/v1/accounts/{accountId}/groups/{groupId}/read-all",
+    "bindings": [
+      {
+        "name": "accountId",
+        "location": "path",
+        "required": true
+      },
+      {
+        "name": "groupId",
+        "location": "path",
+        "required": true
+      }
+    ],
+    "body": false,
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "readMessageId",
+        "readMessageTime",
+        "unreadCount",
+        "firstUnreadMessageId"
+      ],
+      "properties": {
+        "readMessageId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "readMessageTime": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unreadCount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Visible archived messages after this owner’s reading position."
+        },
+        "firstUnreadMessageId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "tool": {
+      "name": "markGroupAllRead",
+      "title": "Mark all messages in a group as read",
+      "description": "仅在用户明确要求整群标已读时，将指定账号和群的阅读位置推进到最新一条可见归档消息。返回更新后的未读数量和阅读位置。",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^(?!\\.{1,2}$)(?=[^\\u0000-\\u001F\\u007F]*\\S)[^\\u0000-\\u001F\\u007F]+$",
+            "description": "Account identifier returned by listAccounts."
+          },
+          "groupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^(?!\\.{1,2}$)(?=[^\\u0000-\\u001F\\u007F]*\\S)[^\\u0000-\\u001F\\u007F]+$",
+            "description": "Account-scoped group identifier returned by listGroups; always pair it with accountId."
+          }
+        },
+        "required": [
+          "accountId",
+          "groupId"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "readMessageId",
+          "readMessageTime",
+          "unreadCount",
+          "firstUnreadMessageId"
+        ],
+        "properties": {
+          "readMessageId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "readMessageTime": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unreadCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Visible archived messages after this owner’s reading position."
+          },
+          "firstUnreadMessageId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "_meta": {
+        "weibogroup/capability": "reading"
+      },
+      "annotations": {
+        "title": "Mark all messages in a group as read",
         "readOnlyHint": false,
         "destructiveHint": false,
         "idempotentHint": false,
@@ -3529,6 +3699,37 @@
                         }
                       }
                     }
+                  },
+                  "matchSource": {
+                    "type": "string",
+                    "enum": [
+                      "lexical",
+                      "semantic",
+                      "hybrid"
+                    ],
+                    "description": "Which retrieval channel(s) matched this message."
+                  },
+                  "snippetHighlights": {
+                    "type": "array",
+                    "description": "UTF-16 character spans relative to snippet.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "properties": {
+                        "start": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "end": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -3662,6 +3863,62 @@
                 "candidateSetTruncated": {
                   "type": "boolean",
                   "description": "True when semantic or hybrid ranking was limited to a bounded candidate window; false does not prove archive completeness when indexing has gaps."
+                },
+                "tookMs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Server-side search execution time in milliseconds."
+                },
+                "embeddingMs": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Query embedding latency in milliseconds when semantic/hybrid search ran."
+                },
+                "embeddingCached": {
+                  "type": "boolean",
+                  "description": "True when the query embedding vector was served from the server LRU cache."
+                },
+                "lexicalCandidateCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Number of lexical candidates considered for this query."
+                },
+                "fallbackDetail": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "timeout",
+                        "rate_limited",
+                        "auth_error",
+                        "network_error"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Granular provider-error detail when semantic/hybrid search fell back to lexical."
+                },
+                "indexCoverage": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Cached semantic index coverage ratio (0..1) when available."
                 }
               }
             },
@@ -3676,7 +3933,7 @@
     "tool": {
       "name": "searchMessages",
       "title": "List/search messages with cursor pagination",
-      "description": "按账号、群、日期、发送者或表达式查消息原文。每次返回一页，默认 10 条、最多 20 条。只需正文时可传 includeSearchMetadata=false。续页把短码 nextCursor 原样传给 cursor，保持筛选和排序一致。重连或短码失效时，可用同页的 pagination.resumeCursor。语义检索用来发现候选，核验引文用 weibo_getMessageContext。",
+      "description": "按账号、群、日期、发送者或表达式查消息原文（msgtype 支持 img/video/file/audio/link/emoticon/hongbao/weibo_status/system/recall/text）。每次返回一页，默认 10 条、最多 20 条。只需正文时可传 includeSearchMetadata=false。续页把短码 nextCursor 原样传给 cursor，保持筛选和排序一致。重连或短码失效时，可用同页的 pagination.resumeCursor。语义/混合检索需配合 sort=relevance，顶层 search 返回 tookMs、fallbackReason/fallbackDetail、indexCoverage 等诊断，detail=full 时单条含 matchSource 与 snippetHighlights；核验引文用 weibo_getMessageContext。",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -3712,7 +3969,7 @@
             "minLength": 1,
             "maxLength": 500,
             "pattern": "^[^\\u0000-\\u001F\\u007F]*$",
-            "description": "Non-blank expression search over content and sender. Supports quoted phrases with \\\" escapes, AND/OR/NOT (or &&/||/!), parentheses, implicit AND, from:<sender> (for example from:user && \"keyword\"), and msgtype:<img|video|file|audio|link|emoticon|hongbao|system|recall|text>. Unknown msgtype values are invalid. NOT has highest precedence, then AND, then OR."
+            "description": "Non-blank expression search over content and sender. Supports quoted phrases with \\\" escapes, AND/OR/NOT (or &&/||/!), parentheses, implicit AND, from:<sender> (for example from:user && \"keyword\"), and msgtype:<img|video|file|audio|link|emoticon|hongbao|weibo_status|system|recall|text>. Unknown msgtype values are invalid. NOT has highest precedence, then AND, then OR."
           },
           "from": {
             "type": "string",
@@ -3809,6 +4066,17 @@
           "presentation": {
             "type": "object",
             "additionalProperties": true
+          },
+          "search": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "nextCursor": {
             "anyOf": [
@@ -4186,6 +4454,37 @@
                         },
                         "matchedText": {
                           "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "matchSource": {
+                    "type": "string",
+                    "enum": [
+                      "lexical",
+                      "semantic",
+                      "hybrid"
+                    ],
+                    "description": "Which retrieval channel(s) matched this message."
+                  },
+                  "snippetHighlights": {
+                    "type": "array",
+                    "description": "UTF-16 character spans relative to snippet.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "properties": {
+                        "start": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "end": {
+                          "type": "integer",
+                          "minimum": 0
                         }
                       }
                     }
@@ -4591,6 +4890,37 @@
                           },
                           "matchedText": {
                             "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "matchSource": {
+                      "type": "string",
+                      "enum": [
+                        "lexical",
+                        "semantic",
+                        "hybrid"
+                      ],
+                      "description": "Which retrieval channel(s) matched this message."
+                    },
+                    "snippetHighlights": {
+                      "type": "array",
+                      "description": "UTF-16 character spans relative to snippet.",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "start",
+                          "end"
+                        ],
+                        "properties": {
+                          "start": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "end": {
+                            "type": "integer",
+                            "minimum": 0
                           }
                         }
                       }
@@ -5263,6 +5593,37 @@
                         }
                       }
                     }
+                  },
+                  "matchSource": {
+                    "type": "string",
+                    "enum": [
+                      "lexical",
+                      "semantic",
+                      "hybrid"
+                    ],
+                    "description": "Which retrieval channel(s) matched this message."
+                  },
+                  "snippetHighlights": {
+                    "type": "array",
+                    "description": "UTF-16 character spans relative to snippet.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "properties": {
+                        "start": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "end": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -5379,6 +5740,17 @@
           "presentation": {
             "type": "object",
             "additionalProperties": true
+          },
+          "search": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "nextCursor": {
             "anyOf": [
@@ -5783,6 +6155,37 @@
                         }
                       }
                     }
+                  },
+                  "matchSource": {
+                    "type": "string",
+                    "enum": [
+                      "lexical",
+                      "semantic",
+                      "hybrid"
+                    ],
+                    "description": "Which retrieval channel(s) matched this message."
+                  },
+                  "snippetHighlights": {
+                    "type": "array",
+                    "description": "UTF-16 character spans relative to snippet.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "properties": {
+                        "start": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "end": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
                   }
                 }
               }
@@ -5885,6 +6288,17 @@
           "presentation": {
             "type": "object",
             "additionalProperties": true
+          },
+          "search": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "nextCursor": {
             "anyOf": [
@@ -6301,6 +6715,11 @@
         "name": "offset",
         "location": "query",
         "required": false
+      },
+      {
+        "name": "sort",
+        "location": "query",
+        "required": false
       }
     ],
     "body": false,
@@ -6335,6 +6754,16 @@
                 ]
               },
               "screenName": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "avatarUrl": {
                 "anyOf": [
                   {
                     "type": "string"
@@ -6417,6 +6846,17 @@
             "maximum": 2147483647,
             "default": 0,
             "description": "Zero-based result offset; advance by the number of returned rows."
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "count_desc",
+              "count_asc",
+              "recent_desc",
+              "recent_asc",
+              "name_asc"
+            ],
+            "description": "Sort order for ranked user message statistics."
           }
         },
         "required": [
@@ -6454,6 +6894,16 @@
                   ]
                 },
                 "screenName": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "avatarUrl": {
                   "anyOf": [
                     {
                       "type": "string"
@@ -6648,6 +7098,876 @@
       },
       "annotations": {
         "title": "Keyword hit counts over time",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "route": "/api/v1/accounts/{accountId}/direct-messages/contacts",
+    "bindings": [
+      {
+        "name": "count",
+        "location": "query",
+        "required": false
+      },
+      {
+        "name": "refresh",
+        "location": "query",
+        "required": false
+      },
+      {
+        "name": "q",
+        "location": "query",
+        "required": false
+      },
+      {
+        "name": "accountId",
+        "location": "path",
+        "required": true
+      }
+    ],
+    "body": false,
+    "response": {
+      "type": "object",
+      "properties": {
+        "contacts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    "tool": {
+      "name": "listDirectMessageContacts",
+      "title": "List direct message contacts for an account",
+      "description": "列出指定账号的 1 对 1 私信联系人。默认读取本地持久化缓存，传 refresh=1 可先向微博同步，支持 count 和离线关键词 q 筛选。",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "Maximum number of recent contacts to request from Weibo (1-200)."
+          },
+          "refresh": {
+            "type": "string",
+            "enum": [
+              "0",
+              "1"
+            ],
+            "description": "Pass 1 to trigger a live Weibo sync into PostgreSQL before reading."
+          },
+          "q": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Optional offline keyword filter across contact name, UID, or persisted DM messages."
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^(?!\\.{1,2}$)(?=[^\\u0000-\\u001F\\u007F]*\\S)[^\\u0000-\\u001F\\u007F]+$",
+            "description": "The account whose direct message contacts should be fetched."
+          }
+        },
+        "required": [
+          "accountId"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "contacts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        }
+      },
+      "annotations": {
+        "title": "List direct message contacts for an account",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "route": "/api/v1/accounts/{accountId}/direct-messages/{uid}/messages",
+    "bindings": [
+      {
+        "name": "maxId",
+        "location": "query",
+        "required": false
+      },
+      {
+        "name": "count",
+        "location": "query",
+        "required": false
+      },
+      {
+        "name": "refresh",
+        "location": "query",
+        "required": false
+      },
+      {
+        "name": "backfill",
+        "location": "query",
+        "required": false
+      },
+      {
+        "name": "q",
+        "location": "query",
+        "required": false
+      },
+      {
+        "name": "accountId",
+        "location": "path",
+        "required": true
+      },
+      {
+        "name": "uid",
+        "location": "path",
+        "required": true
+      }
+    ],
+    "body": false,
+    "response": {
+      "type": "object",
+      "properties": {
+        "messages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "nextMaxId": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "selfUid": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "canBackfill": {
+          "type": "boolean"
+        }
+      }
+    },
+    "tool": {
+      "name": "listDirectMessages",
+      "title": "Fetch 1-on-1 direct message history with a Weibo user",
+      "description": "按账号和对方数字 UID 分页读取 1 对 1 私信历史。用 maxId 向前翻页，支持 count、q 筛选；refresh=1 同步最新，backfill=1 在本地归档用尽时向微博回填更早私信。",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "maxId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[0-9]+$",
+            "description": "Exclusive or inclusive cursor message ID for loading older direct messages."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Maximum number of messages per page (1-100)."
+          },
+          "refresh": {
+            "type": "string",
+            "enum": [
+              "0",
+              "1"
+            ],
+            "description": "Pass 1 to sync latest direct messages from Weibo before reading PostgreSQL."
+          },
+          "backfill": {
+            "type": "string",
+            "enum": [
+              "0",
+              "1"
+            ],
+            "description": "Pass 1 to fetch older direct messages from Weibo when local archive is exhausted."
+          },
+          "q": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Optional offline keyword filter inside this direct message thread."
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^(?!\\.{1,2}$)(?=[^\\u0000-\\u001F\\u007F]*\\S)[^\\u0000-\\u001F\\u007F]+$",
+            "description": "The account reading the direct message thread."
+          },
+          "uid": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[0-9]+$",
+            "description": "Numeric Weibo user UID of the peer."
+          }
+        },
+        "required": [
+          "accountId",
+          "uid"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "nextMaxId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "selfUid": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canBackfill": {
+            "type": "boolean"
+          }
+        }
+      },
+      "annotations": {
+        "title": "Fetch 1-on-1 direct message history with a Weibo user",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "route": "/api/v1/accounts/{accountId}/friends/bilateral",
+    "bindings": [
+      {
+        "name": "q",
+        "location": "query",
+        "required": false
+      },
+      {
+        "name": "accountId",
+        "location": "path",
+        "required": true
+      }
+    ],
+    "body": false,
+    "response": {
+      "type": "object",
+      "required": [
+        "friends"
+      ],
+      "properties": {
+        "friends": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "uid",
+              "screenName",
+              "avatarUrl",
+              "verified",
+              "description"
+            ],
+            "properties": {
+              "uid": {
+                "type": "string"
+              },
+              "screenName": {
+                "type": "string"
+              },
+              "avatarUrl": {
+                "type": "string"
+              },
+              "verified": {
+                "type": "boolean"
+              },
+              "description": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "tool": {
+      "name": "listBilateralFriends",
+      "title": "List bilateral friends for an account from Weibo",
+      "description": "通过微博 WebIM 获取指定账号的互相关注好友列表，可用 q 按昵称或 UID 筛选。",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "q": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Optional filter by nickname or UID."
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^(?!\\.{1,2}$)(?=[^\\u0000-\\u001F\\u007F]*\\S)[^\\u0000-\\u001F\\u007F]+$",
+            "description": "Account identifier."
+          }
+        },
+        "required": [
+          "accountId"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "friends"
+        ],
+        "properties": {
+          "friends": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": [
+                "uid",
+                "screenName",
+                "avatarUrl",
+                "verified",
+                "description"
+              ],
+              "properties": {
+                "uid": {
+                  "type": "string"
+                },
+                "screenName": {
+                  "type": "string"
+                },
+                "avatarUrl": {
+                  "type": "string"
+                },
+                "verified": {
+                  "type": "boolean"
+                },
+                "description": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "title": "List bilateral friends for an account from Weibo",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "route": "/api/v1/accounts/{accountId}/weibo-users/lookup",
+    "bindings": [
+      {
+        "name": "uid",
+        "location": "query",
+        "required": false
+      },
+      {
+        "name": "screenName",
+        "location": "query",
+        "required": false
+      },
+      {
+        "name": "accountId",
+        "location": "path",
+        "required": true
+      }
+    ],
+    "body": false,
+    "response": {
+      "type": "object",
+      "required": [
+        "user"
+      ],
+      "properties": {
+        "user": {
+          "type": "object",
+          "additionalProperties": true,
+          "required": [
+            "uid",
+            "screenName",
+            "avatarUrl",
+            "verified",
+            "description"
+          ],
+          "properties": {
+            "uid": {
+              "type": "string"
+            },
+            "screenName": {
+              "type": "string"
+            },
+            "avatarUrl": {
+              "type": "string"
+            },
+            "verified": {
+              "type": "boolean"
+            },
+            "description": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "tool": {
+      "name": "lookupWeiboUser",
+      "title": "Look up a Weibo user by UID or screen name",
+      "description": "按数字 UID 或昵称 screenName 通过微博 WebIM 查询单个微博用户资料，uid 与 screenName 至少传一个。",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "uid": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[0-9]+$"
+          },
+          "screenName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[^\\u0000-\\u001F\\u007F]*$"
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^(?!\\.{1,2}$)(?=[^\\u0000-\\u001F\\u007F]*\\S)[^\\u0000-\\u001F\\u007F]+$",
+            "description": "Account identifier."
+          }
+        },
+        "required": [
+          "accountId"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "user"
+        ],
+        "properties": {
+          "user": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "uid",
+              "screenName",
+              "avatarUrl",
+              "verified",
+              "description"
+            ],
+            "properties": {
+              "uid": {
+                "type": "string"
+              },
+              "screenName": {
+                "type": "string"
+              },
+              "avatarUrl": {
+                "type": "string"
+              },
+              "verified": {
+                "type": "boolean"
+              },
+              "description": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "annotations": {
+        "title": "Look up a Weibo user by UID or screen name",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "route": "/api/v1/accounts/{accountId}/groups/{groupId}/notification-setting",
+    "bindings": [
+      {
+        "name": "accountId",
+        "location": "path",
+        "required": true
+      },
+      {
+        "name": "groupId",
+        "location": "path",
+        "required": true
+      }
+    ],
+    "body": false,
+    "response": {
+      "type": "object",
+      "required": [
+        "ok",
+        "groupId",
+        "muted"
+      ],
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "groupId": {
+          "type": "string"
+        },
+        "muted": {
+          "type": "boolean"
+        }
+      }
+    },
+    "tool": {
+      "name": "getGroupNotificationSetting",
+      "title": "Get mute/notification setting for a Weibo group",
+      "description": "查询指定账号在某微博群中的免打扰/消息推送设置，返回 muted 状态。",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^(?!\\.{1,2}$)(?=[^\\u0000-\\u001F\\u007F]*\\S)[^\\u0000-\\u001F\\u007F]+$",
+            "description": "Account identifier."
+          },
+          "groupId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^(?!\\.{1,2}$)(?=[^\\u0000-\\u001F\\u007F]*\\S)[^\\u0000-\\u001F\\u007F]+$",
+            "description": "Group identifier."
+          }
+        },
+        "required": [
+          "accountId",
+          "groupId"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "ok",
+          "groupId",
+          "muted"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "groupId": {
+            "type": "string"
+          },
+          "muted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "annotations": {
+        "title": "Get mute/notification setting for a Weibo group",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "route": "/api/v1/accounts/{accountId}/direct-messages/block-status",
+    "bindings": [
+      {
+        "name": "uids",
+        "location": "query",
+        "required": false
+      },
+      {
+        "name": "includePublic",
+        "location": "query",
+        "required": false
+      },
+      {
+        "name": "accountId",
+        "location": "path",
+        "required": true
+      }
+    ],
+    "body": false,
+    "response": {
+      "type": "object",
+      "required": [
+        "users",
+        "publicBlocked"
+      ],
+      "properties": {
+        "users": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": [
+              "blocked",
+              "blockedInteractive"
+            ],
+            "properties": {
+              "blocked": {
+                "type": "boolean"
+              },
+              "blockedInteractive": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "publicBlocked": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "tool": {
+      "name": "checkDirectMessageBlock",
+      "title": "Check direct message block status for users and/or unfollowed public messages",
+      "description": "检查指定账号对最多 50 个逗号分隔 UID 的私信屏蔽状态，传 includePublic=1 时同时返回未关注人私信屏蔽状态。",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "uids": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600,
+            "pattern": "^[0-9]+(?:,[0-9]+){0,49}$"
+          },
+          "includePublic": {
+            "type": "string",
+            "enum": [
+              "0",
+              "1"
+            ]
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^(?!\\.{1,2}$)(?=[^\\u0000-\\u001F\\u007F]*\\S)[^\\u0000-\\u001F\\u007F]+$",
+            "description": "Account identifier."
+          }
+        },
+        "required": [
+          "accountId"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "users",
+          "publicBlocked"
+        ],
+        "properties": {
+          "users": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": true,
+              "required": [
+                "blocked",
+                "blockedInteractive"
+              ],
+              "properties": {
+                "blocked": {
+                  "type": "boolean"
+                },
+                "blockedInteractive": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "publicBlocked": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "title": "Check direct message block status for users and/or unfollowed public messages",
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  },
+  {
+    "method": "GET",
+    "route": "/api/v1/accounts/{accountId}/short-url/info",
+    "bindings": [
+      {
+        "name": "url",
+        "location": "query",
+        "required": true
+      },
+      {
+        "name": "accountId",
+        "location": "path",
+        "required": true
+      }
+    ],
+    "body": false,
+    "response": {
+      "type": "object",
+      "required": [
+        "urlShort",
+        "urlLong",
+        "title",
+        "description",
+        "type",
+        "result"
+      ],
+      "properties": {
+        "urlShort": {
+          "type": "string"
+        },
+        "urlLong": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "type": "integer"
+        },
+        "result": {
+          "type": "boolean"
+        }
+      }
+    },
+    "tool": {
+      "name": "resolveShortUrl",
+      "title": "Resolve a t.cn short URL via Weibo",
+      "description": "通过微博接口解析 t.cn 短链，返回长链接 urlLong、标题、描述及解析状态。",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 10,
+            "maxLength": 120,
+            "pattern": "^https?://t\\.cn/[A-Za-z0-9]{1,32}/?$"
+          },
+          "accountId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "pattern": "^(?!\\.{1,2}$)(?=[^\\u0000-\\u001F\\u007F]*\\S)[^\\u0000-\\u001F\\u007F]+$",
+            "description": "Account identifier."
+          }
+        },
+        "required": [
+          "url",
+          "accountId"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "required": [
+          "urlShort",
+          "urlLong",
+          "title",
+          "description",
+          "type",
+          "result"
+        ],
+        "properties": {
+          "urlShort": {
+            "type": "string"
+          },
+          "urlLong": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "type": {
+            "type": "integer"
+          },
+          "result": {
+            "type": "boolean"
+          }
+        }
+      },
+      "annotations": {
+        "title": "Resolve a t.cn short URL via Weibo",
         "readOnlyHint": true,
         "destructiveHint": false,
         "idempotentHint": true,
@@ -7089,12 +8409,24 @@
                 "queued",
                 "running",
                 "ready",
-                "failed"
+                "failed",
+                "canceled"
               ]
             },
             "createdAt": {
               "type": "integer",
               "description": "Unix epoch milliseconds."
+            },
+            "startedAt": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Unix epoch milliseconds when execution began."
             },
             "finishedAt": {
               "anyOf": [
@@ -7157,6 +8489,97 @@
                   "type": "null"
                 }
               ]
+            },
+            "errorMessage": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "progress": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "stage",
+                "processed",
+                "updatedAt"
+              ],
+              "properties": {
+                "stage": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "querying",
+                    "fetching_assets",
+                    "formatting",
+                    "packaging",
+                    "finalizing"
+                  ]
+                },
+                "processed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "assetsDone": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "assetsTotal": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "bytesWritten": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "percent": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "updatedAt": {
+                  "type": "integer"
+                }
+              }
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "senderUid": {
+                  "type": "string"
+                },
+                "keyword": {
+                  "type": "string"
+                },
+                "order": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "locale": {
+                  "type": "string"
+                },
+                "groupName": {
+                  "type": "string"
+                }
+              }
             },
             "result": {
               "type": "object",
@@ -7332,12 +8755,24 @@
                   "queued",
                   "running",
                   "ready",
-                  "failed"
+                  "failed",
+                  "canceled"
                 ]
               },
               "createdAt": {
                 "type": "integer",
                 "description": "Unix epoch milliseconds."
+              },
+              "startedAt": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Unix epoch milliseconds when execution began."
               },
               "finishedAt": {
                 "anyOf": [
@@ -7400,6 +8835,97 @@
                     "type": "null"
                   }
                 ]
+              },
+              "errorMessage": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "progress": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "stage",
+                  "processed",
+                  "updatedAt"
+                ],
+                "properties": {
+                  "stage": {
+                    "type": "string",
+                    "enum": [
+                      "queued",
+                      "querying",
+                      "fetching_assets",
+                      "formatting",
+                      "packaging",
+                      "finalizing"
+                    ]
+                  },
+                  "processed": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "assetsDone": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "assetsTotal": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "bytesWritten": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "percent": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "updatedAt": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "senderUid": {
+                    "type": "string"
+                  },
+                  "keyword": {
+                    "type": "string"
+                  },
+                  "order": {
+                    "type": "string"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "locale": {
+                    "type": "string"
+                  },
+                  "groupName": {
+                    "type": "string"
+                  }
+                }
               },
               "result": {
                 "type": "object",
@@ -7549,12 +9075,24 @@
                 "queued",
                 "running",
                 "ready",
-                "failed"
+                "failed",
+                "canceled"
               ]
             },
             "createdAt": {
               "type": "integer",
               "description": "Unix epoch milliseconds."
+            },
+            "startedAt": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Unix epoch milliseconds when execution began."
             },
             "finishedAt": {
               "anyOf": [
@@ -7617,6 +9155,97 @@
                   "type": "null"
                 }
               ]
+            },
+            "errorMessage": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "progress": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "stage",
+                "processed",
+                "updatedAt"
+              ],
+              "properties": {
+                "stage": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "querying",
+                    "fetching_assets",
+                    "formatting",
+                    "packaging",
+                    "finalizing"
+                  ]
+                },
+                "processed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "assetsDone": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "assetsTotal": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "bytesWritten": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "percent": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "updatedAt": {
+                  "type": "integer"
+                }
+              }
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "senderUid": {
+                  "type": "string"
+                },
+                "keyword": {
+                  "type": "string"
+                },
+                "order": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "locale": {
+                  "type": "string"
+                },
+                "groupName": {
+                  "type": "string"
+                }
+              }
             },
             "result": {
               "type": "object",
@@ -7769,12 +9398,24 @@
                   "queued",
                   "running",
                   "ready",
-                  "failed"
+                  "failed",
+                  "canceled"
                 ]
               },
               "createdAt": {
                 "type": "integer",
                 "description": "Unix epoch milliseconds."
+              },
+              "startedAt": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Unix epoch milliseconds when execution began."
               },
               "finishedAt": {
                 "anyOf": [
@@ -7837,6 +9478,97 @@
                     "type": "null"
                   }
                 ]
+              },
+              "errorMessage": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "progress": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "stage",
+                  "processed",
+                  "updatedAt"
+                ],
+                "properties": {
+                  "stage": {
+                    "type": "string",
+                    "enum": [
+                      "queued",
+                      "querying",
+                      "fetching_assets",
+                      "formatting",
+                      "packaging",
+                      "finalizing"
+                    ]
+                  },
+                  "processed": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "assetsDone": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "assetsTotal": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "bytesWritten": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "percent": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "updatedAt": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "senderUid": {
+                    "type": "string"
+                  },
+                  "keyword": {
+                    "type": "string"
+                  },
+                  "order": {
+                    "type": "string"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "locale": {
+                    "type": "string"
+                  },
+                  "groupName": {
+                    "type": "string"
+                  }
+                }
               },
               "result": {
                 "type": "object",
@@ -7952,12 +9684,24 @@
                   "queued",
                   "running",
                   "ready",
-                  "failed"
+                  "failed",
+                  "canceled"
                 ]
               },
               "createdAt": {
                 "type": "integer",
                 "description": "Unix epoch milliseconds."
+              },
+              "startedAt": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Unix epoch milliseconds when execution began."
               },
               "finishedAt": {
                 "anyOf": [
@@ -8020,6 +9764,97 @@
                     "type": "null"
                   }
                 ]
+              },
+              "errorMessage": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "progress": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "stage",
+                  "processed",
+                  "updatedAt"
+                ],
+                "properties": {
+                  "stage": {
+                    "type": "string",
+                    "enum": [
+                      "queued",
+                      "querying",
+                      "fetching_assets",
+                      "formatting",
+                      "packaging",
+                      "finalizing"
+                    ]
+                  },
+                  "processed": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "assetsDone": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "assetsTotal": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "bytesWritten": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "percent": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "updatedAt": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "senderUid": {
+                    "type": "string"
+                  },
+                  "keyword": {
+                    "type": "string"
+                  },
+                  "order": {
+                    "type": "string"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "locale": {
+                    "type": "string"
+                  },
+                  "groupName": {
+                    "type": "string"
+                  }
+                }
               },
               "result": {
                 "type": "object",
@@ -8128,12 +9963,24 @@
                     "queued",
                     "running",
                     "ready",
-                    "failed"
+                    "failed",
+                    "canceled"
                   ]
                 },
                 "createdAt": {
                   "type": "integer",
                   "description": "Unix epoch milliseconds."
+                },
+                "startedAt": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Unix epoch milliseconds when execution began."
                 },
                 "finishedAt": {
                   "anyOf": [
@@ -8196,6 +10043,97 @@
                       "type": "null"
                     }
                   ]
+                },
+                "errorMessage": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "progress": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "stage",
+                    "processed",
+                    "updatedAt"
+                  ],
+                  "properties": {
+                    "stage": {
+                      "type": "string",
+                      "enum": [
+                        "queued",
+                        "querying",
+                        "fetching_assets",
+                        "formatting",
+                        "packaging",
+                        "finalizing"
+                      ]
+                    },
+                    "processed": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "assetsDone": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "assetsTotal": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "bytesWritten": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "percent": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "updatedAt": {
+                      "type": "integer"
+                    }
+                  }
+                },
+                "params": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "from": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "type": "string"
+                    },
+                    "senderUid": {
+                      "type": "string"
+                    },
+                    "keyword": {
+                      "type": "string"
+                    },
+                    "order": {
+                      "type": "string"
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "locale": {
+                      "type": "string"
+                    },
+                    "groupName": {
+                      "type": "string"
+                    }
+                  }
                 },
                 "result": {
                   "type": "object",
@@ -8313,12 +10251,24 @@
                 "queued",
                 "running",
                 "ready",
-                "failed"
+                "failed",
+                "canceled"
               ]
             },
             "createdAt": {
               "type": "integer",
               "description": "Unix epoch milliseconds."
+            },
+            "startedAt": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Unix epoch milliseconds when execution began."
             },
             "finishedAt": {
               "anyOf": [
@@ -8382,6 +10332,97 @@
                 }
               ]
             },
+            "errorMessage": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "progress": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "stage",
+                "processed",
+                "updatedAt"
+              ],
+              "properties": {
+                "stage": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "querying",
+                    "fetching_assets",
+                    "formatting",
+                    "packaging",
+                    "finalizing"
+                  ]
+                },
+                "processed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "assetsDone": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "assetsTotal": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "bytesWritten": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "percent": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "updatedAt": {
+                  "type": "integer"
+                }
+              }
+            },
+            "params": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "senderUid": {
+                  "type": "string"
+                },
+                "keyword": {
+                  "type": "string"
+                },
+                "order": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "locale": {
+                  "type": "string"
+                },
+                "groupName": {
+                  "type": "string"
+                }
+              }
+            },
             "result": {
               "type": "object",
               "additionalProperties": false,
@@ -8419,7 +10460,7 @@
     "tool": {
       "name": "getExportJob",
       "title": "Get owned export status and file metadata",
-      "description": "查询导出任务状态。queued 或 running 时稍后以同一 ID 重查，failed 时读取 errorCode，ready 后调用 weibo_downloadExport。用 result.truncated 和 failedAssetCount 说明覆盖情况。",
+      "description": "查询导出任务状态。queued 或 running 时可参考 progress（stage/processed/total/assetsDone/assetsTotal/percent）稍后以同一 ID 重查，failed 或 canceled 时读取 errorCode/errorMessage 并停止下载，ready 后调用 weibo_downloadExport。用 result.truncated 和 failedAssetCount 说明覆盖情况。",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -8495,12 +10536,24 @@
                   "queued",
                   "running",
                   "ready",
-                  "failed"
+                  "failed",
+                  "canceled"
                 ]
               },
               "createdAt": {
                 "type": "integer",
                 "description": "Unix epoch milliseconds."
+              },
+              "startedAt": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Unix epoch milliseconds when execution began."
               },
               "finishedAt": {
                 "anyOf": [
@@ -8563,6 +10616,97 @@
                     "type": "null"
                   }
                 ]
+              },
+              "errorMessage": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "progress": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "stage",
+                  "processed",
+                  "updatedAt"
+                ],
+                "properties": {
+                  "stage": {
+                    "type": "string",
+                    "enum": [
+                      "queued",
+                      "querying",
+                      "fetching_assets",
+                      "formatting",
+                      "packaging",
+                      "finalizing"
+                    ]
+                  },
+                  "processed": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "assetsDone": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "assetsTotal": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "bytesWritten": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "percent": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "updatedAt": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "params": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "senderUid": {
+                    "type": "string"
+                  },
+                  "keyword": {
+                    "type": "string"
+                  },
+                  "order": {
+                    "type": "string"
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "locale": {
+                    "type": "string"
+                  },
+                  "groupName": {
+                    "type": "string"
+                  }
+                }
               },
               "result": {
                 "type": "object",
