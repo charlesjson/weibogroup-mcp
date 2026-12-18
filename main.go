@@ -21,7 +21,7 @@ import (
 //go:embed catalog.json
 var catalog []byte
 
-const version = "0.1.6-dev"
+const version = "0.1.4"
 
 const instructions = `用户要求总结未读时，先通过 weibo_listGroups 找群，再用 weibo_getUnreadMessages 逐页获取原文，保持 accountId、groupId 不变，下一页传 cursor=上一页的 nextCursor，直到 nextCursor=null。由当前会话的模型归纳要点、结论和待办，并附 citationUrl。unreadCount=0 时直接说明。sampled=true、有 missingMessageIds 或只读了部分页面时说明覆盖范围；contentTruncated=true 的引文先按消息键补读正文。读取不会推进已读位置，只有用户明确要求才调用 weibo_markGroupRead 或 weibo_markGroupAllRead。
 旧版服务缺少此接口或工具时，使用 listGroups 的 unreadCount 和 firstUnreadMessageId。未读为零时结束；有未读时先用 getMessageWindow(limit=1) 记下本批末条 ID，再用 getMessageContext(messageId=firstUnreadMessageId,before=0,after=0) 读取首条，接着用 getMessageWindow(afterMessageId=上页末条ID,afterMessageTime=该条Unix秒) 向后翻到已记录的末条（含），忽略之后的新消息。数量不一致或锚点消失时注明实际覆盖。
@@ -60,6 +60,29 @@ func compileSpec(name string, doc any) (*schema.Schema, error) {
 	return compiler.Compile(loc)
 }
 
+func allowAdditiveResponseFields(doc any) any {
+	switch v := doc.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(v))
+		_, hasProps := v["properties"]
+		for k, child := range v {
+			if k == "additionalProperties" && hasProps && child == false {
+				continue
+			}
+			out[k] = allowAdditiveResponseFields(child)
+		}
+		return out
+	case []any:
+		out := make([]any, len(v))
+		for i, item := range v {
+			out[i] = allowAdditiveResponseFields(item)
+		}
+		return out
+	default:
+		return doc
+	}
+}
+
 type archive struct {
 	config  config
 	ops     map[string]*operation
@@ -82,7 +105,7 @@ func newServer(cfg config) (*mcp.Server, error) {
 			return nil, err
 		}
 		if op.Response != nil {
-			op.output, err = compileSpec(name+"Result", op.Response)
+			op.output, err = compileSpec(name+"Result", allowAdditiveResponseFields(op.Response))
 			if err != nil {
 				return nil, err
 			}

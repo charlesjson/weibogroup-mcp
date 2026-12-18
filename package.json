@@ -1,6 +1,6 @@
 {
   "name": "weibogroup-mcp",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Standalone stdio MCP server for WeiboGroup archives",
   "private": true,
   "type": "module",

@@ -56,6 +56,38 @@ test('the release executable discovers and calls tools through stdio', async t =
     }
     if (path === '/api/v1/messages') {
       const searchParams = new URL(req.url, 'http://localhost').searchParams
+      if (searchParams.get('q') === 'schema_violation_probe') {
+        return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+          messages: [{
+            accountId: 'a', groupId: 'g', groupName: 'G', messageId: '102', messageTime: 'PRIVATE_PII_DO_NOT_LEAK',
+            senderUid: '7', senderName: 'Alice', senderAvatarUrl: null, senderProfileUrl: null,
+            content: 'PRIVATE_CONTENT_DO_NOT_LEAK', messageType: 321, subType: null, mediaType: 0,
+            recallStatus: null, isRecalled: false, isSystem: false, messageKind: 'user_message', assets: [],
+          }],
+          nextCursor: null,
+          search: null,
+          pagination: { complete: true, pagesFetched: 1, returnedMessageCount: 1, truncated: false },
+        }))
+      }
+      if (searchParams.get('includeSearchMetadata') === 'false') {
+        return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+          messages: [{
+            accountId: '8014516591', groupId: '4761715839862414', groupName: 'G', messageId: '201', messageTime: 1797300000,
+            senderUid: '7', senderName: 'Alice', senderAvatarUrl: null, senderProfileUrl: null,
+            content: '阿图因 OR 工作流', messageType: 321, subType: null, mediaType: 0,
+            recallStatus: null, isRecalled: false, isSystem: false, messageKind: 'user_message',
+            assets: [], futureField: 'ignored-by-output-schema',
+          }],
+          nextCursor: null,
+          search: {
+            appliedMode: 'lexical', candidateLimit: null, candidateSetTruncated: false,
+            embeddingModel: null, fallbackReason: null, lexicalCandidateCount: 10,
+            requestedMode: 'lexical', semanticApplied: false, semanticCandidateCount: 0,
+            tookMs: 451, futureDiag: true,
+          },
+          pagination: { complete: true, pagesFetched: 1, returnedMessageCount: 1, truncated: false },
+        }))
+      }
       if (searchParams.get('searchMode') === 'hybrid') {
         return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
           messages: [{
@@ -156,6 +188,24 @@ test('the release executable discovers and calls tools through stdio', async t =
   assert.equal(hybrid.structuredContent.search.indexCoverage, 0.95)
   assert.equal(hybrid.structuredContent.messages[0].search.matchSource, 'hybrid')
   assert.deepEqual(hybrid.structuredContent.messages[0].search.snippetHighlights, [{ start: 3, end: 6 }])
+  const lexicalAdditive = await call('searchMessages', {
+    accountId: '8014516591',
+    groupId: '4761715839862414',
+    from: '2026-12-08',
+    to: '2026-12-15',
+    q: '阿图因 OR AXHlKcEa OR 漏洞奖金 OR 闭源软件 OR BzU7g OR 工作流 OR 挖洞 OR 挖漏洞',
+    limit: 20,
+    includeSearchMetadata: false,
+  })
+  assert.ok(!lexicalAdditive.isError, lexicalAdditive.content[0].text)
+  assert.equal(lexicalAdditive.structuredContent.messages.length, 1)
+  assert.equal(lexicalAdditive.structuredContent.search.tookMs, 451)
+  assert.equal(lexicalAdditive.structuredContent.search.lexicalCandidateCount, 10)
+  const schemaFail = await call('searchMessages', { q: 'schema_violation_probe' })
+  assert.equal(schemaFail.isError, true)
+  assert.match(schemaFail.content[0].text, /^upstream response does not match archive schema \(\/messages\/0\/messageTime/)
+  assert.ok(!schemaFail.content[0].text.includes('PRIVATE_PII_DO_NOT_LEAK'))
+  assert.ok(!schemaFail.content[0].text.includes('PRIVATE_CONTENT_DO_NOT_LEAK'))
   let cursor
   let resumeCursor
   for (let page = 1; page <= 4; page++) {

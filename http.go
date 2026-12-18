@@ -11,6 +11,8 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+
+	schema "github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 var httpClient = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -84,6 +86,45 @@ func (c connection) request(ctx context.Context, method, route string, q url.Val
 	return resp, nil
 }
 
+func collectLeafSchemaErrors(err *schema.ValidationError, seen map[string]struct{}, out *[]string) {
+	if err == nil || len(*out) >= 3 {
+		return
+	}
+	if len(err.Causes) > 0 {
+		for _, cause := range err.Causes {
+			collectLeafSchemaErrors(cause, seen, out)
+			if len(*out) >= 3 {
+				return
+			}
+		}
+		return
+	}
+	path := "/" + strings.Join(err.InstanceLocation, "/")
+	kw := ""
+	if err.ErrorKind != nil {
+		kw = strings.Join(err.ErrorKind.KeywordPath(), "/")
+	}
+	entry := path
+	if kw != "" {
+		entry += ": " + kw
+	}
+	if _, ok := seen[entry]; ok {
+		return
+	}
+	seen[entry] = struct{}{}
+	*out = append(*out, entry)
+}
+
+func describeSchemaError(err error) string {
+	var ve *schema.ValidationError
+	if !errors.As(err, &ve) {
+		return ""
+	}
+	var out []string
+	collectLeafSchemaErrors(ve, map[string]struct{}{}, &out)
+	return strings.Join(out, "; ")
+}
+
 func (c connection) execute(ctx context.Context, op *operation, args object) (object, error) {
 	route := op.Route
 	query := url.Values{}
@@ -142,8 +183,13 @@ func (c connection) execute(ctx context.Context, op *operation, args object) (ob
 	if decodeReader(reader, &value) != nil || value == nil {
 		return nil, errors.New("invalid upstream JSON object")
 	}
-	if op.output != nil && op.output.Validate(value) != nil {
-		return nil, errors.New("upstream response does not match archive schema")
+	if op.output != nil {
+		if err := op.output.Validate(value); err != nil {
+			if detail := describeSchemaError(err); detail != "" {
+				return nil, fmt.Errorf("upstream response does not match archive schema (%s)", detail)
+			}
+			return nil, errors.New("upstream response does not match archive schema")
+		}
 	}
 	return value, nil
 }
